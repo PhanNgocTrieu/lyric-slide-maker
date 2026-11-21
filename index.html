@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tạo slide lời bài hát</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Montserrat:wght@500;700;800&family=Noto+Serif:wght@500;700&family=Roboto+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">♪</div><h1>Slide lời bài hát</h1></div>
+  <div class="hbtns">
+    <button class="btn" id="btnPptx" title="Tải về file PowerPoint">⬇ <span class="lbl-long">Tải PowerPoint</span><span class="lbl-short">.pptx</span></button>
+    <button class="btn pri" id="btnPresent">▶ Trình chiếu</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside>
+    <div class="sec">
+      <h2>Bài hát</h2>
+      <div class="row">
+        <div><label class="f" for="title">Tên bài hát</label><input type="text" id="title" placeholder="VD: Ân điển lạ lùng"></div>
+        <div><label class="f" for="artist">Tác giả / ca sĩ</label><input type="text" id="artist" placeholder="Không bắt buộc"></div>
+      </div>
+      <label class="f" for="link">Link lời bài hát</label>
+      <div class="linkrow">
+        <input type="url" id="link" placeholder="https://…">
+        <a class="btn" id="openLink" href="#" target="_blank" rel="noopener">Mở ↗</a>
+      </div>
+      <p class="hint">Trình duyệt không cho trang này tự đọc nội dung từ trang web khác, nên hãy <b>mở link → copy lời → dán vào ô bên dưới</b>.</p>
+      <label class="f" for="lyrics">Lời bài hát</label>
+      <textarea id="lyrics" spellcheck="false" placeholder="Dán lời bài hát vào đây…&#10;&#10;Mỗi đoạn cách nhau 1 dòng trống.&#10;Dòng như “ĐK:”, “Phiên khúc 1”, “[Chorus]” sẽ được nhận ra là tên đoạn."></textarea>
+      <p class="hint"><b>Dòng trống</b> = sang đoạn mới. Ghi lại “ĐK” một mình ở chỗ cần hát lại điệp khúc, trang sẽ tự chèn lại lời điệp khúc. <a href="#" id="loadEx" style="color:var(--acc)">Xem ví dụ</a></p>
+    </div>
+
+    <div class="sec">
+      <h2>Chia slide</h2>
+      <label class="f" for="per">Số dòng mỗi slide</label>
+      <select id="per">
+        <option value="1">1 dòng</option>
+        <option value="2" selected>2 dòng</option>
+        <option value="3">3 dòng</option>
+        <option value="4">4 dòng</option>
+        <option value="6">6 dòng</option>
+        <option value="0">Cả đoạn trên 1 slide</option>
+      </select>
+      <div class="checks">
+        <label class="chk"><input type="checkbox" id="repeat" checked> Tự lặp điệp khúc</label>
+        <label class="chk"><input type="checkbox" id="chords" checked> Bỏ hợp âm</label>
+        <label class="chk"><input type="checkbox" id="titleSlide" checked> Slide tựa đề</label>
+        <label class="chk"><input type="checkbox" id="endBlank" checked> Slide đen cuối</label>
+        <label class="chk"><input type="checkbox" id="showLabel" checked> Hiện tên đoạn</label>
+      </div>
+      <label class="f" for="labLang">Tên đoạn hiển thị</label>
+      <select id="labLang">
+        <option value="en" selected>Tiếng Anh (Verse, Chorus, Bridge…)</option>
+        <option value="vi">Tiếng Việt (Phiên khúc, Điệp khúc, Cầu nối…)</option>
+      </select>
+    </div>
+
+    <div class="sec">
+      <h2>Chữ</h2>
+      <div class="row">
+        <div><label class="f" for="font">Font</label>
+          <select id="font">
+            <option value="Be Vietnam Pro">Be Vietnam Pro</option>
+            <option value="Montserrat">Montserrat</option>
+            <option value="Roboto Condensed">Roboto Condensed</option>
+            <option value="Noto Serif">Noto Serif</option>
+            <option value="Arial">Arial</option>
+          </select></div>
+        <div><label class="f" for="pos">Vị trí</label>
+          <select id="pos">
+            <option value="center">Giữa màn hình</option>
+            <option value="bottom">Phía dưới (livestream)</option>
+          </select></div>
+      </div>
+      <label class="f" for="scale">Cỡ chữ tối đa <span id="scaleVal" style="color:var(--mut);font-weight:500"></span></label>
+      <input type="range" id="scale" min="50" max="140" value="100">
+      <div class="checks">
+        <label class="chk"><input type="checkbox" id="bold" checked> Chữ đậm</label>
+        <label class="chk"><input type="checkbox" id="upper"> VIẾT HOA</label>
+        <label class="chk"><input type="checkbox" id="shadow" checked> Đổ bóng chữ</label>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Nền</h2>
+      <div class="themes" id="themes">
+        <button class="theme" data-bg="#000000" data-bg2="#000000" data-fg="#ffffff" data-grad="0" style="background:#000;color:#fff" title="Đen">Aa</button>
+        <button class="theme" data-bg="#0a1a36" data-bg2="#1f477e" data-fg="#ffffff" data-grad="1" style="background:linear-gradient(135deg,#0a1a36,#1f477e);color:#fff" title="Xanh đêm">Aa</button>
+        <button class="theme" data-bg="#0e2a22" data-bg2="#246050" data-fg="#f2fff9" data-grad="1" style="background:linear-gradient(135deg,#0e2a22,#246050);color:#f2fff9" title="Xanh lá">Aa</button>
+        <button class="theme" data-bg="#2a160e" data-bg2="#6b3b22" data-fg="#fff2dc" data-grad="1" style="background:linear-gradient(135deg,#2a160e,#6b3b22);color:#fff2dc" title="Ấm">Aa</button>
+        <button class="theme" data-bg="#2a0f2e" data-bg2="#5b2a6e" data-fg="#ffffff" data-grad="1" style="background:linear-gradient(135deg,#2a0f2e,#5b2a6e);color:#fff" title="Tím">Aa</button>
+        <button class="theme" data-bg="#ffffff" data-bg2="#ffffff" data-fg="#111111" data-grad="0" style="background:#fff;color:#111" title="Trắng">Aa</button>
+      </div>
+      <div class="colors">
+        <label>Màu nền<input type="color" id="bgc" value="#0a1a36"></label>
+        <label>Màu nền 2<input type="color" id="bg2" value="#1f477e"></label>
+        <label>Màu chữ<input type="color" id="fgc" value="#ffffff"></label>
+      </div>
+      <div class="checks"><label class="chk"><input type="checkbox" id="grad" checked> Nền chuyển màu</label></div>
+      <label class="f">Ảnh nền</label>
+      <div class="file"><input type="file" id="bgFile" accept="image/*"><button class="btn" id="clearImg" style="padding:6px 10px">Bỏ ảnh</button></div>
+      <label class="f" for="dim">Làm tối ảnh nền <span id="dimVal" style="color:var(--mut);font-weight:500"></span></label>
+      <input type="range" id="dim" min="0" max="85" value="45">
+    </div>
+  </aside>
+
+  <main>
+    <div class="mainbar"><h2>Xem trước</h2><span class="count" id="count"></span></div>
+    <div id="grid" class="grid"></div>
+    <div id="empty" class="empty" hidden><b>Chưa có slide nào</b>Dán lời bài hát vào ô bên trái, slide sẽ hiện ở đây.</div>
+  </main>
+</div>
+
+<div id="meas" class="slide"><div class="box"><div class="t"></div></div></div>
+
+<div id="ov" hidden>
+  <div id="stage"></div>
+  <div id="blackout"></div>
+  <div class="hud tl"><button id="pPrev">◀</button><span class="ctr" id="pCtr">1 / 1</span><button id="pNext">▶</button><button id="pBlack">Màn đen</button><span class="keys">← → / Space · B màn đen · Esc thoát</span></div>
+  <div class="hud tr"><button id="pClose">✕ Thoát</button></div>
+</div>
+<div id="toast"></div>
+
+<script src="js/parser.js"></script>
+<script src="js/export-pptx.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
