@@ -2,6 +2,7 @@
   "name": "lyrics-slides",
   "private": true,
   "scripts": {
+    "start": "bash run.sh",
     "check": "node tools/check.mjs"
   },
   "devDependencies": {

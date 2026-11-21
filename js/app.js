@@ -1,17 +1,21 @@
 /* Giao diện: tuỳ chọn, xem trước, trình chiếu */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const state={slides:[],img:null,bg:null};
+const state={slides:[],img:null,bg:null,preset:''};
 let dl=null;
 
 /* ---------- Options ---------- */
+/* Tên bài có thể nhiều dòng (mashup): bỏ dòng trống, khoảng trắng thừa */
+const cleanTitle=v=>v.split('\n').map(l=>l.trim()).filter(Boolean).join('\n');
+const titleOneLine=t=>t.split('\n').join(' + ');
 function opts(){
   return{
-    title:$('title').value.trim(),artist:$('artist').value.trim(),
+    title:cleanTitle($('title').value),titleEn:cleanTitle($('titleEn').value),artist:$('artist').value.trim(),
     per:+$('per').value,repeat:$('repeat').checked,chords:$('chords').checked,
     titleSlide:$('titleSlide').checked,endBlank:$('endBlank').checked,showLabel:$('showLabel').checked,labLang:$('labLang').value,
+    colorLyrics:$('colorLyrics').checked,
     fontName:$('font').value,pos:$('pos').value,scale:+$('scale').value,
-    bold:$('bold').checked,upper:$('upper').checked,shadow:$('shadow').checked,
+    bold:$('bold').checked,upper:$('upper').checked,shadow:$('shadow').checked,sameSize:$('sameSize').checked,fgEn:$('fgEn').value,
     bgc:$('bgc').value,bg2:$('bg2').value,fg:$('fgc').value,grad:$('grad').checked,dim:+$('dim').value
   };
 }
@@ -42,51 +46,137 @@ function makeBg(){
   document.documentElement.style.setProperty('--bgimg',`url("${state.bg}")`);
 }
 
+/* ---------- Layout (dùng chung cho xem trước, trình chiếu và .pptx) ----------
+   Mọi vị trí tính theo % chiều cao slide. boxes: [top, bottom, căn dọc c|e|s] */
+function layout(o,bi,lab){
+  let r0,r1,lb=null;
+  if(o.pos==='bottom'){r0=bi?54:64;r1=bi?96:95;if(lab) lb=[r0-6.5,r0-1];}
+  else{r0=lab?12:8;r1=bi&&lab?88:92;if(lab) lb=[3.5,10];}
+  if(!bi) return{boxes:[[r0,r1,'c']],lb};
+  const m=(r0+r1)/2,g=2.2;
+  return{boxes:[[r0,m-g,'e'],[m+g,r1,'s']],lb,div:m};
+}
+function isLightBg(o){
+  if(state.img&&o.dim>=25) return false;
+  const lum=h=>{const n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255;};
+  return(o.grad?(lum(o.bgc)+lum(o.bg2))/2:lum(o.bgc))>.55;
+}
+
 /* ---------- Build & fit ---------- */
 const meas=$('meas'),measBox=meas.querySelector('.box'),measT=meas.querySelector('.t');
-function inner(s,o){
-  if(s.type==='blank') return '';
-  if(s.type==='title') return `<span class="ln">${esc(o.title)}</span>${o.artist?`<span class="sub">${esc(o.artist)}</span>`:''}`;
-  const lab=o.showLabel&&s.label?`<span class="sl">${esc(s.label)}</span>`:'';
-  return lab+s.lines.map(l=>`<span class="ln">${esc(l)}</span>`).join('');
+const linesHtml=ls=>ls.map(l=>`<span class="ln">${esc(l)}</span>`).join('');
+/* Tựa đề: có tên tiếng Anh thì song ngữ (tên Việt nửa trên, tên Anh + tác giả nửa dưới) */
+function titleParts(t){
+  const sub=t.artist?`<span class="sub">${esc(t.artist)}</span>`:'';
+  const vi=linesHtml(t.title.split('\n'));
+  return t.titleEn?[vi,linesHtml(t.titleEn.split('\n'))+sub]:[vi+sub];
 }
-function fit(html,base,scale){
+/* Nội dung slide tựa đề: mặc định = tên bài; dòng "title: A | B" = tựa đề tuỳ ý (A tiếng Việt, B tiếng Anh) */
+function titleOf(o,text){
+  if(!text) return{title:o.title,titleEn:o.titleEn,artist:o.artist};
+  const [vi,en]=text.split('|').map(x=>x.trim());
+  return vi?{title:vi,titleEn:en||'',artist:''}:{title:en||'',titleEn:'',artist:''};
+}
+function fit(html,base,scale,box){
+  measBox.style.top=box[0]+'%';measBox.style.bottom=(100-box[1])+'%';
   measT.innerHTML=html;
-  const bh=measBox.clientHeight;
+  const bh=measBox.clientHeight,top=Math.round(base*scale/100);
   const ok=f=>{measT.style.fontSize=f+'px';return measT.scrollWidth<=measT.clientWidth+1&&measT.offsetHeight<=bh+1;};
-  let hi=Math.round(base*scale/100),lo=12;
-  if(ok(hi)) return hi;
-  while(hi-lo>1){const m=(hi+lo)>>1;ok(m)?lo=m:hi=m;}
-  return lo;
+  const search=()=>{let hi=top,lo=12;if(ok(hi)) return hi;while(hi-lo>1){const m=(hi+lo)>>1;ok(m)?lo=m:hi=m;}return lo;};
+  // Ưu tiên giữ mỗi câu trên 1 dòng; chỉ cho xuống dòng khi chữ sẽ quá nhỏ
+  measT.classList.add('nw');const n=search();measT.classList.remove('nw');
+  fit.nw=n>=Math.min(top,44);
+  return fit.nw?n:search();
 }
 function slideNode(s,o){
   const d=document.createElement('div');
-  d.className='slide'+(o.pos==='bottom'?' pos-bottom':'');
+  d.className='slide';
   if(s.type==='blank'){d.classList.add('blank');return d;}
-  d.innerHTML=`<div class="box"><div class="t" style="font-size:${(s.fs/12.8).toFixed(3)}cqw">${s.html}</div></div>`;
+  if(s.type==='empty') return d;
+  const L=s.lay,cq=px=>`font-size:${(px/12.8).toFixed(3)}cqw`,col=s.lyricColor?`;color:${s.lyricColor}`:'';
+  const sty=s.bi?[cq(s.fs)+col,cq(s.fsEn)+`;color:${o.fgEn}`]:[cq(s.fs)+col];
+  const parts=s.type==='title'?titleParts(s.t):s.bi?[linesHtml(s.lines),linesHtml(s.en)]:[linesHtml(s.lines)];
+  let h='';
+  if(L.lb) h+=`<div class="sl" style="top:${L.lb[0]}%;bottom:${100-L.lb[1]}%;color:${s.color||'var(--fg)'}">${esc(s.label)}</div>`;
+  L.boxes.forEach((b,i)=>{h+=`<div class="box al-${b[2]}" style="top:${b[0]}%;bottom:${100-b[1]}%"><div class="t${s.nw?' nw':''}" style="${sty[i]}">${parts[i]}</div></div>`;});
+  if(L.div!=null) h+=`<div class="dv" style="top:${L.div}%"></div>`;
+  d.innerHTML=h;
   return d;
 }
+/* Ghép lời tiếng Anh vào từng slide: đoạn thứ i ↔ đoạn thứ i; trong đoạn, chia dòng theo tỉ lệ */
+function buildSlides(o){
+  const vi=parse($('lyrics').value,o),enText=$('lyricsEn').value,enAll=enText.trim()?parse(enText,o):[];
+  const lyr=vi.filter(s=>!s.marker),en=enAll.filter(s=>!s.marker),pairOf=new Map(),slides=[];
+  // Mashup: dòng "title" chia lời thành từng bài. Nếu 2 bên có cùng số bài thì ghép đoạn trong phạm vi từng bài
+  // (Verse 1 của bài 2 ↔ Verse 1 của bài 2); không thì ghép trên toàn bộ lời.
+  const songs=a=>{const out=[[]];for(const x of a){if(x.marker==='title') out.push([]);else if(!x.marker) out[out.length-1].push(x);}return out.filter(g=>g.length);};
+  const vs=songs(vi),es=songs(enAll);
+  const groups=vs.length>1&&vs.length===es.length?vs.map((g,i)=>[g,es[i]]):[[lyr,en]];
+  for(const [g,e] of groups){const p=matchSections(g,e);g.forEach((x,i)=>pairOf.set(x,p[i]));}
+  // Đoạn lặp lại (VD "ĐK" ghi lại ở bài 2) chưa có lời Anh → dùng lời Anh của đoạn gốc cùng tên
+  for(const x of lyr) if(x.rep&&!pairOf.get(x)){const src=lyr.find(y=>y.label===x.label&&pairOf.get(y));if(src) pairOf.set(x,pairOf.get(src));}
+  const used=new Set(pairOf.values());
+  // Tựa đề tự động ở đầu — bỏ qua nếu lời đã bắt đầu bằng dòng "title"
+  if(o.titleSlide&&o.title&&!(vi[0]&&vi[0].marker==='title')) slides.push({type:'title',t:titleOf(o)});
+  vi.forEach((s,si)=>{
+    if(s.marker==='empty'){slides.push({type:'empty'});return;}
+    if(s.marker==='title'){const t=titleOf(o,s.text);if(t.title||t.titleEn) slides.push({type:'title',t});return;}
+    const e=pairOf.get(s),vN=s.lines.length;let a=0;
+    for(const c of chunk(s.lines,o.per)){
+      const b=a+c.length;
+      const el=e?e.lines.slice(Math.round(a*e.lines.length/vN),Math.round(b*e.lines.length/vN)):[];
+      slides.push({type:'lyric',lines:c,en:el,label:s.label,kind:s.kind,rep:s.rep,si});
+      a=b;
+    }
+  });
+  if(o.endBlank&&slides.length) slides.push({type:'blank'});
+  const hint=$('biHint');
+  const miss=en.length?[...new Set(lyr.filter(s=>!pairOf.get(s)).map(s=>s.label||'(đoạn không tên)'))]:[];
+  const unused=en.filter(e=>!used.has(e)).map(e=>e.label||'(đoạn không tên)');
+  if(miss.length||unused.length){
+    hint.textContent='⚠ '+[miss.length?`Chưa có lời tiếng Anh cho: ${miss.join(', ')}.`:'',unused.length?`Đoạn tiếng Anh không ghép được: ${unused.join(', ')}.`:''].filter(Boolean).join(' ')+' Đặt tên đoạn giống nhau ở 2 bên (VD: Lời 1 ↔ Verse 1, ĐK ↔ Chorus, Cầu nối ↔ Bridge) để tự ghép.';
+    hint.style.color='var(--acc)';
+  }
+  else{hint.textContent='Lời tiếng Việt ở nửa trên, tiếng Anh ở nửa dưới, có đường kẻ ngăn ở giữa. Để trống thì slide chỉ có một ngôn ngữ.';hint.style.color='';}
+  return slides;
+}
+const EN_DIFF=2; // tiếng Anh nhỏ hơn ~2px để ô tiếng Anh không bị tràn sau khi làm tròn pt
 let renderId=0;
 async function render(){
   const id=++renderId,o=opts();
   applyVars(o);
   try{await document.fonts.load(`${o.bold?700:500} 64px '${o.fontName}'`);}catch(e){}
   if(id!==renderId) return;
-  const secs=parse($('lyrics').value,o),slides=[];
-  if(o.titleSlide&&o.title) slides.push({type:'title'});
-  for(const s of secs) for(const c of chunk(s.lines,o.per)) slides.push({type:'lyric',lines:c,label:s.label,rep:s.rep});
-  if(o.endBlank&&slides.length) slides.push({type:'blank'});
-  meas.className='slide'+(o.pos==='bottom'?' pos-bottom':'');
+  const slides=buildSlides(o),light=isLightBg(o);
   for(const s of slides){
-    s.html=inner(s,o);
-    s.fs=s.type==='blank'?0:fit(s.html,s.type==='title'?(o.pos==='bottom'?64:100):84,o.scale);
+    if(s.type==='blank'||s.type==='empty'){s.fs=0;continue;}
+    if(s.type==='title'){
+      const tp=titleParts(s.t),base=o.pos==='bottom'?64:100;
+      s.bi=tp.length>1;s.lay=layout(o,s.bi,false);
+      s.fs=fit(tp[0],base,o.scale,s.lay.boxes[0]);
+      if(s.bi) s.fs=Math.min(s.fs,fit(tp[1],base,o.scale,s.lay.boxes[1])+EN_DIFF);
+      continue;
+    }
+    s.bi=s.en.length>0;
+    s.lay=layout(o,s.bi,o.showLabel&&!!s.label);
+    s.color=kindColor(s.kind,light);
+    s.lyricColor=o.colorLyrics?s.color:null;
+    s.fs=fit(linesHtml(s.lines),84,o.scale,s.lay.boxes[0]);s.nw=fit.nw;
+    if(s.bi){s.fs=Math.min(s.fs,fit(linesHtml(s.en),84,o.scale,s.lay.boxes[1])+EN_DIFF);s.nw=s.nw&&fit.nw;}
   }
+  // Cỡ chữ đồng đều: mọi slide lời dùng chung cỡ nhỏ nhất (slide dài nhất quyết định)
+  const ly=slides.filter(s=>s.type==='lyric');
+  if(o.sameSize&&ly.length){const f=Math.min(...ly.map(s=>s.fs)),nw=ly.every(s=>s.nw);ly.forEach(s=>{s.fs=f;s.nw=nw;});}
+  // Tiếng Anh nhỏ hơn tiếng Việt 2pt (trong PowerPoint: pt = px × 0.75)
+  for(const s of slides) if(s.bi) s.fsEn=Math.max(12,(Math.round(s.fs*.75)-2)/.75);
   state.slides=slides;
   const g=$('grid');g.innerHTML='';
   slides.forEach((s,i)=>{
     const t=document.createElement('div');t.className='thumb';
+    const c=kindColor(s.kind,false);
+    if(c){t.style.setProperty('--sc',c);t.style.setProperty('--sct','#141414');}
     t.innerHTML=`<span class="num">${i+1}</span>`+
-      (s.type==='title'?'<span class="tag">TỰA ĐỀ</span>':s.type==='blank'?'<span class="tag">MÀN ĐEN</span>':s.label?`<span class="tag">${esc(s.label.toUpperCase())}${s.rep?' ↻':''}</span>`:'');
+      (s.type==='title'?'<span class="tag">TỰA ĐỀ</span>':s.type==='blank'?'<span class="tag">MÀN ĐEN</span>':s.type==='empty'?'<span class="tag">TRỐNG</span>':s.label?`<span class="tag">${esc(s.label.toUpperCase())}${s.rep?' ↻':''}</span>`:'');
     t.appendChild(slideNode(s,o));
     t.onclick=()=>present(i);
     g.appendChild(t);
@@ -97,13 +187,14 @@ async function render(){
 }
 
 /* ---------- Persistence ---------- */
-const FIELDS=['title','artist','link','lyrics','per','repeat','chords','titleSlide','endBlank','showLabel','labLang','font','pos','scale','bold','upper','shadow','bgc','bg2','fgc','grad','dim'];
+const FIELDS=['title','titleEn','artist','link','lyrics','lyricsEn','colorLyrics','per','repeat','chords','titleSlide','endBlank','showLabel','labLang','font','pos','scale','bold','upper','shadow','sameSize','bgc','bg2','fgc','fgEn','grad','dim'];
 function save(){
-  try{const d={};FIELDS.forEach(f=>{const el=$(f);d[f]=el.type==='checkbox'?el.checked:el.value;});localStorage.setItem('lyricSlides.v1',JSON.stringify(d));}catch(e){}
+  try{const d={};FIELDS.forEach(f=>{const el=$(f);d[f]=el.type==='checkbox'?el.checked:el.value;});d.bgPreset=state.preset;localStorage.setItem('lyricSlides.v1',JSON.stringify(d));}catch(e){}
 }
 function restore(){
   try{const d=JSON.parse(localStorage.getItem('lyricSlides.v1')||'null');if(!d) return;
-    FIELDS.forEach(f=>{if(!(f in d)) return;const el=$(f);if(el.type==='checkbox') el.checked=d[f];else el.value=d[f];});}catch(e){}
+    FIELDS.forEach(f=>{if(!(f in d)) return;const el=$(f);if(el.type==='checkbox') el.checked=d[f];else el.value=d[f];});
+    if(d.bgPreset) pickPreset(d.bgPreset,true);}catch(e){}
 }
 
 /* ---------- Events ---------- */
@@ -117,20 +208,57 @@ document.querySelectorAll('aside input, aside select, aside textarea').forEach(e
 $('link').addEventListener('input',()=>{updateLink();save();});
 function updateLink(){const v=$('link').value.trim();const a=$('openLink');if(/^https?:\/\//i.test(v)){a.href=v;a.style.opacity=1;a.style.pointerEvents='';}else{a.href='#';a.style.opacity=.5;a.style.pointerEvents='none';}}
 document.querySelectorAll('.theme').forEach(b=>b.onclick=()=>{
-  $('bgc').value=b.dataset.bg;$('bg2').value=b.dataset.bg2;$('fgc').value=b.dataset.fg;$('grad').checked=b.dataset.grad==='1';
+  $('bgc').value=b.dataset.bg;$('bg2').value=b.dataset.bg2;$('fgc').value=b.dataset.fg;if(b.dataset.fgen) $('fgEn').value=b.dataset.fgen;$('grad').checked=b.dataset.grad==='1';
   markTheme();makeBg();render();
 });
 function markTheme(){
   document.querySelectorAll('.theme').forEach(b=>b.classList.toggle('on',b.dataset.bg===$('bgc').value&&b.dataset.fg===$('fgc').value&&(b.dataset.grad==='1')===$('grad').checked));
 }
-$('bgFile').onchange=e=>{
-  const f=e.target.files[0];if(!f) return;
-  const im=new Image();im.onload=()=>{state.img=im;makeBg();render();};im.onerror=()=>toast('Không đọc được ảnh này');
-  im.src=URL.createObjectURL(f);
+/* Ảnh nền có sẵn (js/backgrounds.js, sinh từ assets/ bằng tools/build-backgrounds.py) */
+const BGS=typeof BACKGROUNDS!=='undefined'?BACKGROUNDS:[];
+function markPreset(){document.querySelectorAll('.preset').forEach(b=>b.classList.toggle('on',b.dataset.id===state.preset));}
+function pickPreset(id,quiet){
+  const b=BGS.find(x=>x.id===id);if(!b) return;
+  const im=new Image();
+  im.onload=()=>{state.img=im;state.preset=id;$('bgFile').value='';markPreset();makeBg();render();};
+  im.src=b.src;
+}
+BGS.forEach(b=>{
+  const el=document.createElement('button');el.className='preset';el.dataset.id=b.id;el.title=b.name;
+  el.style.backgroundImage=`url("${b.thumb}")`;
+  el.onclick=()=>state.preset===b.id?clearImg():pickPreset(b.id);
+  $('presets').appendChild(el);
+});
+if(!BGS.length) $('presets').previousElementSibling.hidden=$('presets').hidden=true;
+function clearImg(){state.img=null;state.preset='';$('bgFile').value='';markPreset();makeBg();render();}
+function setBgImage(blob,msg){
+  state.preset='';markPreset();
+  const im=new Image(),u=URL.createObjectURL(blob);
+  im.onload=()=>{state.img=im;makeBg();render();if(msg) toast(msg);};
+  im.onerror=()=>{URL.revokeObjectURL(u);toast('Không đọc được ảnh này');};
+  im.src=u;
+}
+$('bgFile').onchange=e=>{const f=e.target.files[0];if(f) setBgImage(f);};
+$('clearImg').onclick=clearImg;
+/* Dán ảnh nền từ clipboard: Ctrl+V ở bất kỳ đâu, hoặc nút "Dán ảnh" */
+document.addEventListener('paste',e=>{
+  const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(i=>i.kind==='file'&&i.type.startsWith('image/'));
+  if(!it) return;
+  e.preventDefault();$('bgFile').value='';
+  setBgImage(it.getAsFile(),'Đã dán ảnh nền từ clipboard');
+});
+$('pasteImg').onclick=async()=>{
+  try{
+    if(!navigator.clipboard||!navigator.clipboard.read) throw 0;
+    for(const item of await navigator.clipboard.read()){
+      const type=item.types.find(t=>t.startsWith('image/'));
+      if(type){$('bgFile').value='';setBgImage(await item.getType(type),'Đã dán ảnh nền từ clipboard');return;}
+    }
+    toast('Clipboard không có ảnh — hãy copy một ảnh trước');
+  }catch(e){toast('Trình duyệt không cho đọc clipboard — hãy nhấn Ctrl+V trên trang');}
 };
-$('clearImg').onclick=()=>{state.img=null;$('bgFile').value='';makeBg();render();};
 
-const EXAMPLE=`Phiên khúc 1:
+const EXAMPLE=`Lời 1:
 Sáng nay con thức dậy giữa ánh bình minh
 Lòng con muốn hát lên khúc ca chân thành
 Dù đường xa còn bao nhiêu gian khó
@@ -143,18 +271,40 @@ Tình yêu Ngài như biển rộng sông dài
 Con sẽ hát, con sẽ hát
 Ngày hôm nay và mãi mãi về sau
 
-Phiên khúc 2:
+Lời 2:
 Khi đêm buông và gió lạnh ngoài hiên
 Ngài là ngọn đèn soi sáng lối con đi
 Dù lòng con có khi yếu đuối
 Ngài vẫn nắm chặt tay con
 
 ĐK`;
+const EXAMPLE_EN=`Verse 1:
+This morning I awake in the light of dawn
+My heart longs to sing a song so true
+Though the road ahead is long and hard
+You are always walking with me
+
+Chorus:
+I will sing, I will sing
+Your love is wide as the sea and rivers long
+I will sing, I will sing
+Today and forevermore
+
+Verse 2:
+When the night falls and the cold wind blows
+You're the lamp that lights the path I walk
+Though my heart at times grows weak
+You still hold my hand so tight
+
+Chorus`;
 $('loadEx').onclick=e=>{
   e.preventDefault();
   if($('lyrics').value.trim()&&!$('lyrics').dataset.ex){toast('Ô lời bài hát đang có nội dung — xoá trước rồi bấm lại');return;}
   $('lyrics').value=EXAMPLE;$('lyrics').dataset.ex='1';
+  if(!$('lyricsEn').value.trim()) $('lyricsEn').value=EXAMPLE_EN;
   if(!$('title').value) $('title').value='Bài hát ví dụ';
+  if(!$('titleEn').value) $('titleEn').value='Example Song';
+  growTitles();
   render();
 };
 $('lyrics').addEventListener('input',()=>delete $('lyrics').dataset.ex);
@@ -201,6 +351,35 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clear
 /* ---------- Init ---------- */
 document.querySelector('.lbl-short').style.display='none';
 if(matchMedia('(max-width:860px)').matches) document.querySelector('.lbl-short').style.display='';
-restore();updateLink();markTheme();makeBg();render();
+/* Ô tên bài tự giãn theo số dòng */
+const growTitles=()=>['title','titleEn'].forEach(id=>{const el=$(id);el.style.height='auto';el.style.height=el.scrollHeight+2+'px';});
+['title','titleEn'].forEach(id=>$(id).addEventListener('input',growTitles));
+/* ---------- Thanh kéo: đổi độ rộng phần chỉnh sửa / xem trước ---------- */
+(function(){
+  const split=$('split'),app=$('app'),KEY='lyricSlides.sideW',DEF=400,MIN=300,MIN_MAIN=280;
+  const clamp=w=>Math.round(Math.max(MIN,Math.min(w,window.innerWidth-MIN_MAIN)));
+  let cur=DEF;
+  const set=(w,keep)=>{cur=clamp(w);app.style.setProperty('--side-w',cur+'px');split.setAttribute('aria-valuenow',cur);if(keep) try{localStorage.setItem(KEY,cur);}catch(e){}};
+  try{const v=+localStorage.getItem(KEY);if(v) set(v);}catch(e){}
+  split.addEventListener('pointerdown',e=>{
+    e.preventDefault();try{split.setPointerCapture(e.pointerId);}catch(_){}
+    const x0=e.clientX,w0=cur;split.classList.add('drag');document.body.classList.add('resizing');
+    const move=ev=>set(w0+ev.clientX-x0);
+    const up=()=>{split.removeEventListener('pointermove',move);split.classList.remove('drag');document.body.classList.remove('resizing');set(cur,true);};
+    split.addEventListener('pointermove',move);
+    split.addEventListener('pointerup',up,{once:true});split.addEventListener('pointercancel',up,{once:true});
+  });
+  // Nhấp đúp: chuyển giữa độ rộng mặc định và chế độ chỉnh sửa rộng (~60% màn hình)
+  split.addEventListener('dblclick',()=>set(cur>DEF+40?DEF:window.innerWidth*.6,true));
+  split.addEventListener('keydown',e=>{
+    const d={ArrowLeft:-24,ArrowRight:24}[e.key];
+    if(d){e.preventDefault();set(cur+(e.shiftKey?d*4:d),true);}
+    else if(e.key==='Home'){e.preventDefault();set(MIN,true);}
+    else if(e.key==='End'){e.preventDefault();set(window.innerWidth,true);}
+  });
+  window.addEventListener('resize',()=>set(cur));
+})();
+
+restore();growTitles();updateLink();markTheme();makeBg();render();
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>render());
 if(window.claude&&window.claude.use){window.claude.use('downloads').then(x=>{dl=x;}).catch(()=>{});}

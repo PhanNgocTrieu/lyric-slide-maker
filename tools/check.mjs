@@ -6,6 +6,7 @@
 // Chạy: npm run check            (dùng lời ví dụ có sẵn)
 //       npm run check -- file.txt (dùng lời trong file)
 //       npm run check -- --lang=vi --per=4 --pos=bottom
+//       npm run check -- vi.txt --en=en.txt   (song ngữ)
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -44,14 +45,15 @@ if (lyricsFile) {
 } else {
   await page.click('#loadEx');
 }
+if (flag('en')) await setVal('lyricsEn', readFileSync(flag('en'), 'utf8'));
 await page.waitForTimeout(800); // debounce + fit
 
 // Danh sách slide
-const slides = await page.evaluate(() => state.slides.map((s) => ({ type: s.type, label: s.label || '', rep: !!s.rep, lines: s.lines || [], fs: s.fs })));
+const slides = await page.evaluate(() => state.slides.map((s) => ({ type: s.type, label: s.label || '', rep: !!s.rep, lines: s.lines || [], en: s.en || [], fs: s.fs })));
 console.log(`\n== ${slides.length} slide ==`);
 slides.forEach((s, i) => {
   const head = s.type === 'lyric' ? `[${s.label || '—'}${s.rep ? ' ↻' : ''}]` : `(${s.type})`;
-  console.log(`${String(i + 1).padStart(2)}. ${head} fs=${s.fs}px  ${s.lines.join(' / ')}`);
+  console.log(`${String(i + 1).padStart(2)}. ${head} fs=${s.fs}px  ${s.lines.join(' / ')}${s.en.length ? `  ‖ ${s.en.join(' / ')}` : ''}`);
 });
 
 // Ảnh chụp

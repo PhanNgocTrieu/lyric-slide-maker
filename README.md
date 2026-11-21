@@ -6,6 +6,13 @@ Dán lời bài hát vào, trang tự chia thành slide để trình chiếu ho�
 
 Không cần build. Mở `index.html` bằng trình duyệt (double-click) là chạy.
 
+Hoặc chạy server local và tự mở trình duyệt:
+
+```
+./run.sh          # hoặc: npm start   (mặc định port 8000, bận thì tự tăng)
+./run.sh 3000     # chọn port khác
+```
+
 Khi sửa code, dùng VS Code + extension **Live Server** (chuột phải `index.html` → *Open with Live Server*) để trang tự tải lại mỗi khi lưu file.
 
 ## Tự kiểm tra (Playwright)
@@ -16,6 +23,7 @@ Cài một lần: `npm install && npx playwright install chromium`
 npm run check                                   # dùng lời ví dụ có sẵn
 npm run check -- loi.txt                        # dùng lời trong file
 npm run check -- --lang=vi --per=4 --pos=bottom # đổi tuỳ chọn
+npm run check -- vi.txt --en=en.txt             # song ngữ
 ```
 
 Script `tools/check.mjs` mở trang bằng Chromium headless, in danh sách slide (tên đoạn, lời, cỡ chữ), chụp ảnh toàn trang + từng slide, xuất thử .pptx rồi đọc lại nội dung, và báo lỗi JS/console/mạng. Kết quả nằm ở `tools/out/`. Thoát với mã 1 nếu có lỗi.
@@ -25,17 +33,38 @@ Script `tools/check.mjs` mở trang bằng Chromium headless, in danh sách slid
 ```
 index.html          Khung giao diện
 css/style.css       Toàn bộ style (giao diện + slide + màn hình trình chiếu)
-js/parser.js        Tách lời thành đoạn: nhận tên đoạn (ĐK, Phiên khúc, [Chorus]…),
+js/parser.js        Tách lời thành đoạn: nhận tên đoạn (ĐK, Lời 1, Phiên khúc, [Chorus]…),
                     bỏ hợp âm, tự lặp điệp khúc, chia đều số dòng mỗi slide
 js/app.js           Tuỳ chọn, tạo nền (canvas), tự co cỡ chữ, xem trước, trình chiếu,
                     lưu bản nháp vào localStorage
 js/export-pptx.js   Xuất .pptx bằng PptxGenJS (tải từ CDN khi bấm nút)
+js/backgrounds.js   Ảnh nền có sẵn — TỰ SINH từ assets/ bởi tools/build-backgrounds.py
+assets/             Ảnh nền gốc
 ```
 
-Các file JS là script thường (không phải ES module) để mở trực tiếp bằng `file://` vẫn chạy. Thứ tự nạp trong `index.html`: `parser.js` → `export-pptx.js` → `app.js`.
+Các file JS là script thường (không phải ES module) để mở trực tiếp bằng `file://` vẫn chạy. Thứ tự nạp trong `index.html`: `backgrounds.js` → `parser.js` → `export-pptx.js` → `app.js`.
+
+## Tính năng
+
+- **Tên đoạn (Verse, Chorus, Bridge…)** hiện ở đầu mỗi slide — bằng tiếng Anh, tiếng Việt hoặc cả hai (“Lời 1 · Verse 1”), mỗi loại đoạn một màu (Verse xanh dương, Chorus vàng, Pre-Chorus cam, Bridge hồng, Intro/Interlude xanh lá, Outro tím). Có tuỳ chọn tô màu cả lời theo đoạn. Trên nền sáng tự đổi sang tông màu đậm.
+- **Song ngữ:** dán lời tiếng Anh vào ô thứ hai → tiếng Việt nửa trên, tiếng Anh nửa dưới (màu riêng, nhỏ hơn 2pt), đường kẻ rộng 3/4 slide ở giữa. Slide không có lời tiếng Anh thì chỉ hiện một ngôn ngữ.
+  - **Tự ghép theo tên đoạn** (hàm `matchSections` trong `parser.js`), không cần cùng thứ tự: Lời 1 (hoặc Phiên khúc 1) ↔ Verse 1, ĐK/Điệp khúc ↔ Chorus, Cầu nối ↔ Bridge, Tiền điệp khúc ↔ Pre-Chorus… Điệp khúc lặp lại nhiều lần bên tiếng Việt thì bên tiếng Anh chỉ cần ghi 1 lần. Nếu cả hai bên đều không ghi tên đoạn thì ghép theo thứ tự. Đoạn không ghép được sẽ được cảnh báo dưới ô tiếng Anh.
+  - Trong một đoạn, dòng tiếng Anh được chia theo tỉ lệ với dòng tiếng Việt.
+- **Tựa đề song ngữ, nhiều dòng:** ô tên bài nhấn Enter để xuống dòng (mashup 2 bài → mỗi tên 1 dòng). Điền "Tên tiếng Anh" → slide tựa đề có tên Việt nửa trên, tên Anh (cùng màu chữ tiếng Anh) + tác giả nửa dưới.
+- **Dòng lệnh trong ô lời** (đứng 1 mình trên 1 dòng, không phân biệt hoa thường, có thể để trong ngoặc như `[empty]`):
+  - `title` / `tựa đề` → chèn slide tựa đề của bài tại chỗ đó. Nếu lời bắt đầu bằng `title` thì không thêm tựa đề tự động nữa.
+  - `title: Tên Việt | Tên Anh` → slide tựa đề tuỳ ý (VD bài thứ 2 trong mashup).
+  - `empty` / `trống` → slide trống (chỉ có nền, không chữ) — khác với “màn đen” cuối bài.
+  - Mashup song ngữ: ghi `title` ở cả hai ô lời để tách từng bài → đoạn được ghép trong phạm vi từng bài (Verse 1 của bài 2 ↔ Verse 1 của bài 2).
+- **Cỡ chữ đồng đều** (bật mặc định): mọi slide lời dùng chung một cỡ — slide dài nhất quyết định.
+- **Ảnh nền có sẵn:** chọn ở mục Nền → *Ảnh nền có sẵn* (bấm lại ảnh đang chọn để bỏ). Lựa chọn được nhớ khi tải lại trang. Thêm ảnh: bỏ file .jpg/.png/.webp vào `assets/` rồi chạy `python3 tools/build-backgrounds.py` (cần Pillow) để sinh lại `js/backgrounds.js` — ảnh được nhúng dạng data URI để mở bằng `file://` vẫn dùng được.
+- **Ảnh nền từ clipboard:** copy ảnh rồi nhấn Ctrl+V ở bất kỳ đâu trên trang, hoặc bấm *📋 Dán ảnh*.
+- **Thanh kéo giữa phần chỉnh sửa và xem trước:** kéo để mở rộng phần chỉnh sửa (từ ~760px trở lên, lời Việt/Anh nằm cạnh nhau và các mục tuỳ chọn chia cột), nhấp đúp để chuyển giữa độ rộng mặc định và ~60% màn hình, hoặc chọn thanh rồi dùng phím ← →. Độ rộng được nhớ khi tải lại trang.
+- **Xuất .pptx:** tên đoạn là ô chữ riêng có màu; file được chia thành các *Section* của PowerPoint theo đoạn (Verse 1, Chorus, Chorus (2)…).
 
 ## Ghi chú
 
-- **Cỡ chữ:** slide được đo ở kích thước gốc 1280×720 px (hàm `fit` trong `app.js`), rồi hiển thị bằng đơn vị `cqw` nên đúng tỉ lệ ở mọi kích thước. Khi xuất PowerPoint: pt = px × 0.75.
+- **Bố cục:** hàm `layout` trong `app.js` tính vị trí (theo % chiều cao) của tên đoạn, ô lời và đường kẻ — dùng chung cho xem trước, trình chiếu và .pptx.
+- **Cỡ chữ:** ưu tiên giữ mỗi câu trên 1 dòng, chỉ cho xuống dòng khi chữ sẽ nhỏ hơn 44px. Slide được đo ở kích thước gốc 1280×720 px (hàm `fit` trong `app.js`), rồi hiển thị bằng đơn vị `cqw` nên đúng tỉ lệ ở mọi kích thước. Khi xuất PowerPoint: pt = px × 0.75.
 - **Link lời bài hát:** trình duyệt chặn đọc nội dung từ trang khác (CORS), nên hiện tại phải copy/dán lời. Muốn dán link là tự lấy lời thì cần một backend nhỏ (VD: Node/Express) tải trang về rồi tách lời.
 - **Font khi xuất .pptx:** PowerPoint dùng font cài trên máy. Nếu máy chiếu không có font đã chọn thì PowerPoint sẽ thay font khác; chọn Arial cho chắc.

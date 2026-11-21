@@ -17,12 +17,19 @@
   </div>
 </header>
 
-<div class="app">
+<div class="app" id="app">
   <aside>
+  <div class="side">
     <div class="sec">
       <h2>Bài hát</h2>
       <div class="row">
-        <div><label class="f" for="title">Tên bài hát</label><input type="text" id="title" placeholder="VD: Ân điển lạ lùng"></div>
+        <div><label class="f" for="title">Tên bài hát</label><textarea id="title" class="tl" rows="1" placeholder="VD: Ân điển lạ lùng"></textarea></div>
+        <div><label class="f" for="titleEn">Tên tiếng Anh</label><textarea id="titleEn" class="tl" rows="1" placeholder="VD: Amazing Grace"></textarea></div>
+      </div>
+      <div class="row">
+        <p class="hint" style="flex-basis:100%">Nhấn <b>Enter</b> để xuống dòng — VD: mashup 2 bài thì ghi mỗi tên bài 1 dòng.</p>
+      </div>
+      <div class="row">
         <div><label class="f" for="artist">Tác giả / ca sĩ</label><input type="text" id="artist" placeholder="Không bắt buộc"></div>
       </div>
       <label class="f" for="link">Link lời bài hát</label>
@@ -31,9 +38,15 @@
         <a class="btn" id="openLink" href="#" target="_blank" rel="noopener">Mở ↗</a>
       </div>
       <p class="hint">Trình duyệt không cho trang này tự đọc nội dung từ trang web khác, nên hãy <b>mở link → copy lời → dán vào ô bên dưới</b>.</p>
+      <div class="lyr-cols"><div>
       <label class="f" for="lyrics">Lời bài hát</label>
-      <textarea id="lyrics" spellcheck="false" placeholder="Dán lời bài hát vào đây…&#10;&#10;Mỗi đoạn cách nhau 1 dòng trống.&#10;Dòng như “ĐK:”, “Phiên khúc 1”, “[Chorus]” sẽ được nhận ra là tên đoạn."></textarea>
-      <p class="hint"><b>Dòng trống</b> = sang đoạn mới. Ghi lại “ĐK” một mình ở chỗ cần hát lại điệp khúc, trang sẽ tự chèn lại lời điệp khúc. <a href="#" id="loadEx" style="color:var(--acc)">Xem ví dụ</a></p>
+      <textarea id="lyrics" spellcheck="false" placeholder="Dán lời bài hát vào đây…&#10;&#10;Mỗi đoạn cách nhau 1 dòng trống.&#10;Dòng như “ĐK:”, “Lời 1”, “[Chorus]” sẽ được nhận ra là tên đoạn."></textarea>
+      <p class="hint"><b>Dòng trống</b> = sang đoạn mới. Ghi lại “ĐK” một mình ở chỗ cần hát lại điệp khúc, trang sẽ tự chèn lại lời điệp khúc.<br>Dòng <b>title</b> = chèn slide tựa đề (<b>title: Tên Việt | Tên Anh</b> để ghi tựa riêng, VD bài thứ 2 trong mashup) · dòng <b>empty</b> = chèn slide trống. <a href="#" id="loadEx" style="color:var(--acc)">Xem ví dụ</a></p>
+      </div><div>
+      <label class="f" for="lyricsEn">Lời tiếng Anh <span style="color:var(--mut);font-weight:500">(song ngữ, không bắt buộc)</span></label>
+      <textarea id="lyricsEn" class="short" spellcheck="false" placeholder="Dán lời tiếng Anh vào đây để làm slide song ngữ…&#10;&#10;Ghi tên đoạn (Verse 1, Chorus…) để tự ghép với Lời 1, ĐK… bên tiếng Việt."></textarea>
+      <p class="hint" id="biHint">Lời tiếng Việt ở nửa trên, tiếng Anh ở nửa dưới, có đường kẻ ngăn ở giữa. Để trống thì slide chỉ có một ngôn ngữ.</p>
+      </div></div>
     </div>
 
     <div class="sec">
@@ -53,11 +66,13 @@
         <label class="chk"><input type="checkbox" id="titleSlide" checked> Slide tựa đề</label>
         <label class="chk"><input type="checkbox" id="endBlank" checked> Slide đen cuối</label>
         <label class="chk"><input type="checkbox" id="showLabel" checked> Hiện tên đoạn</label>
+        <label class="chk"><input type="checkbox" id="colorLyrics"> Tô màu lời theo đoạn</label>
       </div>
       <label class="f" for="labLang">Tên đoạn hiển thị</label>
       <select id="labLang">
         <option value="en" selected>Tiếng Anh (Verse, Chorus, Bridge…)</option>
-        <option value="vi">Tiếng Việt (Phiên khúc, Điệp khúc, Cầu nối…)</option>
+        <option value="vi">Tiếng Việt (Lời, Điệp khúc, Cầu nối…)</option>
+        <option value="both">Cả hai (Lời 1 · Verse 1)</option>
       </select>
     </div>
 
@@ -84,31 +99,38 @@
         <label class="chk"><input type="checkbox" id="bold" checked> Chữ đậm</label>
         <label class="chk"><input type="checkbox" id="upper"> VIẾT HOA</label>
         <label class="chk"><input type="checkbox" id="shadow" checked> Đổ bóng chữ</label>
+        <label class="chk" title="Mọi slide lời dùng chung 1 cỡ chữ (theo slide dài nhất)"><input type="checkbox" id="sameSize" checked> Cỡ chữ đồng đều</label>
       </div>
     </div>
 
     <div class="sec">
       <h2>Nền</h2>
       <div class="themes" id="themes">
-        <button class="theme" data-bg="#000000" data-bg2="#000000" data-fg="#ffffff" data-grad="0" style="background:#000;color:#fff" title="Đen">Aa</button>
-        <button class="theme" data-bg="#0a1a36" data-bg2="#1f477e" data-fg="#ffffff" data-grad="1" style="background:linear-gradient(135deg,#0a1a36,#1f477e);color:#fff" title="Xanh đêm">Aa</button>
-        <button class="theme" data-bg="#0e2a22" data-bg2="#246050" data-fg="#f2fff9" data-grad="1" style="background:linear-gradient(135deg,#0e2a22,#246050);color:#f2fff9" title="Xanh lá">Aa</button>
-        <button class="theme" data-bg="#2a160e" data-bg2="#6b3b22" data-fg="#fff2dc" data-grad="1" style="background:linear-gradient(135deg,#2a160e,#6b3b22);color:#fff2dc" title="Ấm">Aa</button>
-        <button class="theme" data-bg="#2a0f2e" data-bg2="#5b2a6e" data-fg="#ffffff" data-grad="1" style="background:linear-gradient(135deg,#2a0f2e,#5b2a6e);color:#fff" title="Tím">Aa</button>
-        <button class="theme" data-bg="#ffffff" data-bg2="#ffffff" data-fg="#111111" data-grad="0" style="background:#fff;color:#111" title="Trắng">Aa</button>
+        <button class="theme" data-bg="#000000" data-bg2="#000000" data-fg="#ffffff" data-fgen="#ffe08a" data-grad="0" style="background:#000;color:#fff" title="Đen">Aa</button>
+        <button class="theme" data-bg="#0a1a36" data-bg2="#1f477e" data-fg="#ffffff" data-fgen="#ffe08a" data-grad="1" style="background:linear-gradient(135deg,#0a1a36,#1f477e);color:#fff" title="Xanh đêm">Aa</button>
+        <button class="theme" data-bg="#0e2a22" data-bg2="#246050" data-fg="#f2fff9" data-fgen="#ffe9a8" data-grad="1" style="background:linear-gradient(135deg,#0e2a22,#246050);color:#f2fff9" title="Xanh lá">Aa</button>
+        <button class="theme" data-bg="#2a160e" data-bg2="#6b3b22" data-fg="#fff2dc" data-fgen="#ffc98a" data-grad="1" style="background:linear-gradient(135deg,#2a160e,#6b3b22);color:#fff2dc" title="Ấm">Aa</button>
+        <button class="theme" data-bg="#2a0f2e" data-bg2="#5b2a6e" data-fg="#ffffff" data-fgen="#ffd6f2" data-grad="1" style="background:linear-gradient(135deg,#2a0f2e,#5b2a6e);color:#fff" title="Tím">Aa</button>
+        <button class="theme" data-bg="#ffffff" data-bg2="#ffffff" data-fg="#111111" data-fgen="#1f5faf" data-grad="0" style="background:#fff;color:#111" title="Trắng">Aa</button>
       </div>
       <div class="colors">
         <label>Màu nền<input type="color" id="bgc" value="#0a1a36"></label>
         <label>Màu nền 2<input type="color" id="bg2" value="#1f477e"></label>
         <label>Màu chữ<input type="color" id="fgc" value="#ffffff"></label>
+        <label title="Màu lời tiếng Anh trên slide song ngữ">Chữ tiếng Anh<input type="color" id="fgEn" value="#ffe08a"></label>
       </div>
       <div class="checks"><label class="chk"><input type="checkbox" id="grad" checked> Nền chuyển màu</label></div>
-      <label class="f">Ảnh nền</label>
-      <div class="file"><input type="file" id="bgFile" accept="image/*"><button class="btn" id="clearImg" style="padding:6px 10px">Bỏ ảnh</button></div>
+      <label class="f">Ảnh nền có sẵn</label>
+      <div class="presets" id="presets"></div>
+      <label class="f">Ảnh của bạn</label>
+      <div class="file"><input type="file" id="bgFile" accept="image/*"><button class="btn" id="pasteImg" style="padding:6px 10px" title="Dán ảnh đang copy trong clipboard">📋 Dán ảnh</button><button class="btn" id="clearImg" style="padding:6px 10px">Bỏ ảnh</button></div>
+      <p class="hint">Hoặc copy một ảnh (từ web, ảnh chụp màn hình…) rồi nhấn <b>Ctrl+V</b> ở bất kỳ đâu trên trang.</p>
       <label class="f" for="dim">Làm tối ảnh nền <span id="dimVal" style="color:var(--mut);font-weight:500"></span></label>
       <input type="range" id="dim" min="0" max="85" value="45">
     </div>
+  </div>
   </aside>
+  <div class="split" id="split" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng phần chỉnh sửa" tabindex="0" title="Kéo để đổi độ rộng · nhấp đúp để đặt lại"></div>
 
   <main>
     <div class="mainbar"><h2>Xem trước</h2><span class="count" id="count"></span></div>
@@ -127,6 +149,7 @@
 </div>
 <div id="toast"></div>
 
+<script src="js/backgrounds.js"></script>
 <script src="js/parser.js"></script>
 <script src="js/export-pptx.js"></script>
 <script src="js/app.js"></script>
