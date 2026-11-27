@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Tạo js/backgrounds.js từ các ảnh trong assets/ (jpg, jpeg, png, webp).
+"""Tạo js/backgrounds.js từ các ảnh trong assets/ (jpg, jpeg, png, webp, gif).
+
+GIF được giữ nguyên file gốc (để còn chuyển động); ảnh nhỏ lấy từ khung hình đầu.
 
 Ảnh được nhúng dạng data URI để mở index.html bằng file:// vẫn dùng được
 (trình duyệt không cho canvas xuất ảnh vẽ từ file:// nếu nạp bằng đường dẫn).
@@ -41,10 +43,15 @@ def nice_name(stem):
 
 items = []
 for f in sorted(SRC.iterdir(), key=lambda p: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', p.name)]):
-    if f.suffix.lower() not in ('.jpg', '.jpeg', '.png', '.webp'):
+    if f.suffix.lower() not in ('.jpg', '.jpeg', '.png', '.webp', '.gif'):
         continue
     with Image.open(f) as im:
         im.load()
+        if f.suffix.lower() == '.gif':
+            src = 'data:image/gif;base64,' + base64.b64encode(f.read_bytes()).decode()
+            items.append({'id': f.stem, 'name': nice_name(f.stem), 'thumb': data_uri(cover(im.convert('RGB'), THUMB), 80), 'src': src})
+            print(f'  {f.name}: {im.width}×{im.height}, {getattr(im, "n_frames", 1)} khung hình (GIF)')
+            continue
         full = im
         if im.width > MAX_W:
             full = im.resize((MAX_W, round(im.height * MAX_W / im.width)), Image.LANCZOS)

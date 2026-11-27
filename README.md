@@ -24,6 +24,7 @@ npm run check                                   # dùng lời ví dụ có sẵn
 npm run check -- loi.txt                        # dùng lời trong file
 npm run check -- --lang=vi --per=4 --pos=bottom # đổi tuỳ chọn
 npm run check -- vi.txt --en=en.txt             # song ngữ
+npm run check -- --bg=nen.gif                   # ảnh / GIF làm nền chung
 ```
 
 Script `tools/check.mjs` mở trang bằng Chromium headless, in danh sách slide (tên đoạn, lời, cỡ chữ), chụp ảnh toàn trang + từng slide, xuất thử .pptx rồi đọc lại nội dung, và báo lỗi JS/console/mạng. Kết quả nằm ở `tools/out/`. Thoát với mã 1 nếu có lỗi.
@@ -57,7 +58,8 @@ Các file JS là script thường (không phải ES module) để mở trực ti
   - `empty` / `trống` → slide trống (chỉ có nền, không chữ) — khác với “màn đen” cuối bài.
   - Mashup song ngữ: ghi `title` ở cả hai ô lời để tách từng bài → đoạn được ghép trong phạm vi từng bài (Verse 1 của bài 2 ↔ Verse 1 của bài 2).
 - **Cỡ chữ đồng đều** (bật mặc định): mọi slide lời dùng chung một cỡ — slide dài nhất quyết định.
-- **Ảnh nền có sẵn:** chọn ở mục Nền → *Ảnh nền có sẵn* (bấm lại ảnh đang chọn để bỏ). Lựa chọn được nhớ khi tải lại trang. Thêm ảnh: bỏ file .jpg/.png/.webp vào `assets/` rồi chạy `python3 tools/build-backgrounds.py` (cần Pillow) để sinh lại `js/backgrounds.js` — ảnh được nhúng dạng data URI để mở bằng `file://` vẫn dùng được.
+- **Ảnh nền có sẵn:** chọn ở mục Nền → *Ảnh nền có sẵn* (bấm lại ảnh đang chọn để bỏ). Lựa chọn được nhớ khi tải lại trang (ảnh tự tải lên/dán thì không — quá lớn để lưu). Thêm ảnh: bỏ file .jpg/.png/.webp vào `assets/` rồi chạy `python3 tools/build-backgrounds.py` (cần Pillow) để sinh lại `js/backgrounds.js` — ảnh được nhúng dạng data URI để mở bằng `file://` vẫn dùng được.
+- **Nền GIF chuyển động:** chọn file .gif ở *Ảnh / GIF của bạn* (hoặc bỏ .gif vào `assets/` để thành ảnh có sẵn). GIF chạy khi xem trước và trình chiếu; trong .pptx, GIF là ảnh phủ kín slide (nằm dưới chữ) nên PowerPoint cũng chạy chuyển động khi trình chiếu. Làm tối ảnh nền vẫn áp dụng (lớp đen mờ phía trên GIF).
 - **Ảnh nền từ clipboard:** copy ảnh rồi nhấn Ctrl+V ở bất kỳ đâu trên trang, hoặc bấm *📋 Dán ảnh*.
 - **Thanh kéo giữa phần chỉnh sửa và xem trước:** kéo để mở rộng phần chỉnh sửa (từ ~760px trở lên, lời Việt/Anh nằm cạnh nhau và các mục tuỳ chọn chia cột), nhấp đúp để chuyển giữa độ rộng mặc định và ~60% màn hình, hoặc chọn thanh rồi dùng phím ← →. Độ rộng được nhớ khi tải lại trang.
 - **Xuất .pptx:** tên đoạn là ô chữ riêng có màu; file được chia thành các *Section* của PowerPoint theo đoạn (Verse 1, Chorus, Chorus (2)…).

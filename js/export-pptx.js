@@ -14,7 +14,7 @@ async function exportPptx(){
   try{
     await loadPptx();
     const p=new PptxGenJS();p.layout='LAYOUT_WIDE';p.title=titleOneLine(o.title)||'Lời bài hát';
-    const W=13.333,H=7.5,bg=state.bg.replace(/^data:/,''),hex=c=>c.replace('#',''),fg=hex(o.fg),up=t=>o.upper?t.toLocaleUpperCase('vi'):t;
+    const W=13.333,H=7.5,hex=c=>c.replace('#',''),up=t=>o.upper?t.toLocaleUpperCase('vi'):t;
     const shadow=o.shadow?{type:'outer',blur:8,offset:2,angle:90,color:'000000',opacity:.6}:null;
     const VALIGN={c:'middle',e:'bottom',s:'top'},Y=pc=>H*pc/100;
     // Section của PowerPoint (thanh bên trái / Slide Sorter): mỗi đoạn một section, tên không trùng
@@ -28,7 +28,13 @@ async function exportPptx(){
       else if(s.si!==lastSi){newSec(s.label||SEC.none);lastSi=s.si;}
       const sl=p.addSlide({sectionTitle:secName});
       if(s.type==='blank'){sl.background={color:'000000'};continue;}
-      sl.background={data:bg};
+      // Nền: ảnh JPEG (màu + ảnh tĩnh). GIF = ảnh phủ kín slide (PowerPoint chạy chuyển động khi trình chiếu) + lớp làm tối
+      const B=s.bg,fg=hex(s.sp.fg);
+      sl.background={data:B.jpg.replace(/^data:/,'')};
+      if(B.gif){
+        sl.addImage({data:B.gif.replace(/^data:/,''),x:0,y:0,w:W,h:W*B.gh/B.gw,sizing:{type:'cover',w:W,h:H},altText:'Ảnh nền'});
+        if(B.dim) sl.addShape(p.ShapeType.rect,{x:0,y:0,w:W,h:H,fill:{color:'000000',transparency:100-B.dim},line:{type:'none'}});
+      }
       if(s.type==='empty') continue;
       const pt=Math.max(8,Math.round(s.fs*.75)),L=s.lay;
       const base={x:W*.07,w:W*.86,align:'center',fontFace:o.fontName,fontSize:pt,color:s.lyricColor?hex(s.lyricColor):fg,bold:o.bold,margin:0,lineSpacingMultiple:1.1,fit:'shrink'};
@@ -45,7 +51,7 @@ async function exportPptx(){
         blocks=s.bi?[vi,last]:[vi];
       }else blocks=s.bi?[lines(s.lines),lines(s.en)]:[lines(s.lines)];
       L.boxes.forEach((b,i)=>{
-        const en=s.bi&&i===1?{fontSize:Math.round(pt)-2,color:hex(o.fgEn)}:{};
+        const en=s.bi&&i===1?{fontSize:Math.round(pt)-2,color:hex(s.sp.fgEn)}:{};
         sl.addText(blocks[i],{...base,...en,y:Y(b[0]),h:Y(b[1]-b[0]),valign:VALIGN[b[2]]});
       });
       // Tên đoạn (Verse, Chorus…): ô chữ riêng, màu theo loại đoạn — 2.6cqw của 1280px ≈ 25pt

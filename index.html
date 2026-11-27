@@ -122,9 +122,9 @@
       <div class="checks"><label class="chk"><input type="checkbox" id="grad" checked> Nền chuyển màu</label></div>
       <label class="f">Ảnh nền có sẵn</label>
       <div class="presets" id="presets"></div>
-      <label class="f">Ảnh của bạn</label>
-      <div class="file"><input type="file" id="bgFile" accept="image/*"><button class="btn" id="pasteImg" style="padding:6px 10px" title="Dán ảnh đang copy trong clipboard">📋 Dán ảnh</button><button class="btn" id="clearImg" style="padding:6px 10px">Bỏ ảnh</button></div>
-      <p class="hint">Hoặc copy một ảnh (từ web, ảnh chụp màn hình…) rồi nhấn <b>Ctrl+V</b> ở bất kỳ đâu trên trang.</p>
+      <label class="f">Ảnh / GIF của bạn</label>
+      <div class="file"><input type="file" id="bgFile" accept="image/*,.gif"><button class="btn" id="pasteImg" style="padding:6px 10px" title="Dán ảnh đang copy trong clipboard">📋 Dán ảnh</button><button class="btn" id="clearImg" style="padding:6px 10px">Bỏ ảnh</button></div>
+      <p class="hint">Hoặc copy một ảnh (từ web, ảnh chụp màn hình…) rồi nhấn <b>Ctrl+V</b> ở bất kỳ đâu trên trang. File <b>.gif</b> sẽ chuyển động khi xem trước, trình chiếu và trong PowerPoint.</p>
       <label class="f" for="dim">Làm tối ảnh nền <span id="dimVal" style="color:var(--mut);font-weight:500"></span></label>
       <input type="range" id="dim" min="0" max="85" value="45">
     </div>
@@ -148,6 +148,7 @@
   <div class="hud tr"><button id="pClose">✕ Thoát</button></div>
 </div>
 <div id="toast"></div>
+<style id="bgRules"></style>
 
 <script src="js/backgrounds.js"></script>
 <script src="js/parser.js"></script>

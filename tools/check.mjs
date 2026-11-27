@@ -7,6 +7,7 @@
 //       npm run check -- file.txt (dùng lời trong file)
 //       npm run check -- --lang=vi --per=4 --pos=bottom
 //       npm run check -- vi.txt --en=en.txt   (song ngữ)
+//       npm run check -- --bg=nen.gif         (ảnh/GIF làm nền chung)
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -48,12 +49,15 @@ if (lyricsFile) {
 if (flag('en')) await setVal('lyricsEn', readFileSync(flag('en'), 'utf8'));
 await page.waitForTimeout(800); // debounce + fit
 
+// Ảnh / GIF làm nền (--bg=file)
+if (flag('bg')) { await page.setInputFiles('#bgFile', flag('bg')); await page.waitForTimeout(800); }
+
 // Danh sách slide
-const slides = await page.evaluate(() => state.slides.map((s) => ({ type: s.type, label: s.label || '', rep: !!s.rep, lines: s.lines || [], en: s.en || [], fs: s.fs })));
+const slides = await page.evaluate(() => state.slides.map((s) => ({ type: s.type, label: s.label || '', rep: !!s.rep, lines: s.lines || [], en: s.en || [], fs: s.fs, bg: s.bg && s.bg.gif ? 'GIF' : '' })));
 console.log(`\n== ${slides.length} slide ==`);
 slides.forEach((s, i) => {
   const head = s.type === 'lyric' ? `[${s.label || '—'}${s.rep ? ' ↻' : ''}]` : `(${s.type})`;
-  console.log(`${String(i + 1).padStart(2)}. ${head} fs=${s.fs}px  ${s.lines.join(' / ')}${s.en.length ? `  ‖ ${s.en.join(' / ')}` : ''}`);
+  console.log(`${String(i + 1).padStart(2)}. ${head} fs=${s.fs}px${s.bg ? ` nền=${s.bg}` : ''}  ${s.lines.join(' / ')}${s.en.length ? `  ‖ ${s.en.join(' / ')}` : ''}`);
 });
 
 // Ảnh chụp
@@ -96,7 +100,9 @@ for n in names:
     for attrs, t in runs:
         sz = re.search(r'sz="(\\d+)"', attrs)
         parts.append(f"{t}" + (f" ({int(sz.group(1))//100}pt)" if sz else ""))
-    print(f"{re.findall(r'\\d+', n)[0]:>2}. " + (" / ".join(parts) or "(trống)"))
+    rels = z.read(n.replace('slides/', 'slides/_rels/') + '.rels').decode('utf8')
+    gif = ' [GIF]' if re.search(r'Target="[^"]*\\.gif"', rels) else ''
+    print(f"{re.findall(r'\\d+', n)[0]:>2}.{gif} " + (" / ".join(parts) or "(trống)"))
 `;
   console.log(execFileSync('python3', ['-I', '-c', py, pptxPath], { encoding: 'utf8' }).trimEnd());
 }
