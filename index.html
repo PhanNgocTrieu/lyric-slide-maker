@@ -127,7 +127,7 @@ document.documentElement.dataset.theme=v;})();</script>
       <label class="f" data-i18n="lblBgImg">Ảnh nền</label>
       <div class="seg" id="bgMode" role="group">
         <button type="button" data-mode="static" data-i18n-title="tipStatic" title="Ảnh tĩnh: .jpg, .png, .webp">🖼 <span data-i18n="modeStatic">Tĩnh</span></button>
-        <button type="button" data-mode="dynamic" data-i18n-title="tipDynamic" title="Ảnh động: .gif">✨ <span data-i18n="modeDynamic">Động (GIF)</span></button>
+        <button type="button" data-mode="dynamic" data-i18n-title="tipDynamic" title="Ảnh động .gif, video .mp4 / .webm">✨ <span data-i18n="modeDynamic">Động (GIF, video)</span></button>
       </div>
       <div id="presetsWrap">
         <label class="f" id="presetsLbl">Ảnh có sẵn</label>
@@ -153,7 +153,7 @@ document.documentElement.dataset.theme=v;})();</script>
 <div id="meas" class="slide"><div class="box"><div class="t"></div></div></div>
 
 <div id="ov" hidden>
-  <div id="stage"></div>
+  <div id="stage"><video id="stageVideo" muted loop playsinline preload="auto" hidden></video></div>
   <div id="blackout"></div>
   <div class="hud tl"><button id="pPrev">◀</button><span class="ctr" id="pCtr">1 / 1</span><button id="pNext">▶</button><button id="pBlack" data-i18n="pBlack">Màn đen</button><span class="keys" data-i18n="keys">← → / Space · B màn đen · Esc thoát</span></div>
   <div class="hud tr"><button id="pClose" data-i18n="pClose">✕ Thoát</button></div>

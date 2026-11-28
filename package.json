@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "start": "bash run.sh",
-    "check": "node tools/check.mjs"
+    "check": "node tools/check.mjs",
+    "build:backgrounds": "node tools/build-video-posters.mjs && python3 tools/build-backgrounds.py"
   },
   "devDependencies": {
     "playwright": "^1.65.1"

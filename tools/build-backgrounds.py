@@ -1,91 +1,138 @@
 #!/usr/bin/env python3
-"""Tạo js/preset-backgrounds.js từ các ảnh nền có sẵn:
-    assets/images/  ảnh tĩnh (.jpg, .jpeg, .png, .webp)
-    assets/gifs/    ảnh động (.gif) — giữ nguyên file gốc để còn chuyển động;
-                    ảnh nhỏ lấy từ khung hình đầu.
+"""Tạo js/preset-backgrounds.js từ các nền có sẵn:
 
-Ảnh được nhúng dạng data URI để mở index.html bằng file:// vẫn dùng được
+    assets/images/  ảnh tĩnh (.jpg, .jpeg, .png, .webp)  → chế độ Tĩnh
+    assets/gifs/    ảnh động (.gif)                      → chế độ Động
+    assets/mp4/     video (.mp4, .webm)                  → chế độ Động
+
+Ảnh và GIF được nhúng dạng data URI để mở index.html bằng file:// vẫn dùng được
 (trình duyệt không cho canvas xuất ảnh vẽ từ file:// nếu nạp bằng đường dẫn).
+GIF giữ nguyên file gốc để còn chuyển động.
 
-Chạy lại mỗi khi thêm/xoá ảnh trong assets/images/ hoặc assets/gifs/:
-    python3 tools/build-backgrounds.py
+Video quá lớn để nhúng → chỉ lưu đường dẫn (assets/mp4/…). Ảnh nhỏ và poster (khung hình
+tĩnh, dùng cho thumbnail và khi xuất PowerPoint) lấy từ assets/mp4/posters/<tên video>.jpg,
+do tools/build-video-posters.mjs tạo ra.
+
+Chạy lại mỗi khi thêm/xoá file trong assets/:
+    npm run build:backgrounds
+    (= node tools/build-video-posters.mjs && python3 tools/build-backgrounds.py)
 """
-import base64, io, json, re
+import base64
+import io
+import json
+import re
 from pathlib import Path
+from urllib.parse import quote
+
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / 'assets'
-# (thư mục, đuôi file được nhận)
-SOURCES = [
-    (ASSETS / 'images', ('.jpg', '.jpeg', '.png', '.webp')),
-    (ASSETS / 'gifs', ('.gif',)),
-]
 OUT = ROOT / 'js' / 'preset-backgrounds.js'
-MAX_W = 1920          # ảnh lớn hơn sẽ thu nhỏ về 1920px ngang
-THUMB = (192, 108)    # ảnh nhỏ trong danh sách chọn (16:9)
+
+IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.webp')
+GIF_EXTENSIONS = ('.gif',)
+VIDEO_EXTENSIONS = ('.mp4', '.webm')
+
+MAX_WIDTH = 1920          # ảnh tĩnh lớn hơn sẽ thu nhỏ về 1920px ngang
+THUMB_SIZE = (192, 108)   # ảnh nhỏ trong danh sách chọn (16:9)
+POSTER_SIZE = (1280, 720) # khung hình tĩnh của video
 
 
-def data_uri(img, quality):
+def jpeg_data_uri(img, quality):
     buf = io.BytesIO()
     img.convert('RGB').save(buf, 'JPEG', quality=quality, optimize=True, progressive=True)
     return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
 
 
 def cover(img, size):
-    """Cắt giữa ảnh cho vừa khung size (giống background-size: cover)."""
+    """Thu nhỏ rồi cắt giữa ảnh cho vừa khung size (giống background-size: cover)."""
     w, h = img.size
     tw, th = size
     r = max(tw / w, th / h)
     img = img.resize((round(w * r), round(h * r)), Image.LANCZOS)
-    l, t = (img.width - tw) // 2, (img.height - th) // 2
-    return img.crop((l, t, l + tw, t + th))
+    left, top = (img.width - tw) // 2, (img.height - th) // 2
+    return img.crop((left, top, left + tw, top + th))
 
 
-def nice_name(stem):
-    s = re.sub(r'[_\-]+', ' ', stem).strip()
-    return s[:1].upper() + s[1:]
+def display_name(stem):
+    """'03_angel_appears_1920x1080_20s_loop' → '03 angel appears' (tooltip trong danh sách chọn)."""
+    stem = re.sub(r'[_\-]\d+x\d+.*$', '', stem)
+    name = re.sub(r'[_\-]+', ' ', stem).strip()
+    return name[:1].upper() + name[1:]
 
 
-def natural_key(p):
-    return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', p.name)]
+def natural_key(path):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', path.name)]
 
 
-files = []
-for folder, exts in SOURCES:
+def files_in(folder, extensions):
     if not folder.is_dir():
         print(f'  (bỏ qua: không có {folder.relative_to(ROOT)}/)')
-        continue
+        return []
+    result = []
     for f in sorted(folder.iterdir(), key=natural_key):
-        if not f.is_file():
+        if not f.is_file() or f.name.startswith('.'):
             continue
-        if f.suffix.lower() in exts:
-            files.append(f)
-        elif not f.name.startswith('.'):
+        if f.suffix.lower() in extensions:
+            result.append(f)
+        else:
             print(f'  (bỏ qua {f.relative_to(ROOT)}: đuôi không hợp lệ cho {folder.name}/)')
+    return result
 
-items = []
-for f in files:
+
+def image_item(f):
     with Image.open(f) as im:
         im.load()
-        if f.suffix.lower() == '.gif':
-            src = 'data:image/gif;base64,' + base64.b64encode(f.read_bytes()).decode()
-            items.append({'id': f.stem, 'name': nice_name(f.stem), 'thumb': data_uri(cover(im.convert('RGB'), THUMB), 80), 'src': src})
-            print(f'  {f.relative_to(ASSETS)}: {im.width}×{im.height}, {getattr(im, "n_frames", 1)} khung hình (GIF)')
-            continue
         full = im
-        if im.width > MAX_W:
-            full = im.resize((MAX_W, round(im.height * MAX_W / im.width)), Image.LANCZOS)
-        items.append({
-            'id': f.stem,
-            'name': nice_name(f.stem),
-            'thumb': data_uri(cover(im, THUMB), 80),
-            'src': data_uri(full, 90),
-        })
+        if im.width > MAX_WIDTH:
+            full = im.resize((MAX_WIDTH, round(im.height * MAX_WIDTH / im.width)), Image.LANCZOS)
         print(f'  {f.relative_to(ASSETS)}: {im.width}×{im.height}')
+        return {
+            'id': f.stem, 'name': display_name(f.stem), 'kind': 'image',
+            'thumb': jpeg_data_uri(cover(im, THUMB_SIZE), 80),
+            'src': jpeg_data_uri(full, 90),
+        }
+
+
+def gif_item(f):
+    with Image.open(f) as im:
+        im.load()
+        print(f'  {f.relative_to(ASSETS)}: {im.width}×{im.height}, {getattr(im, "n_frames", 1)} khung hình')
+        return {
+            'id': f.stem, 'name': display_name(f.stem), 'kind': 'gif',
+            'thumb': jpeg_data_uri(cover(im.convert('RGB'), THUMB_SIZE), 80),
+            'src': 'data:image/gif;base64,' + base64.b64encode(f.read_bytes()).decode(),
+        }
+
+
+def video_item(f):
+    item = {
+        'id': f.stem, 'name': display_name(f.stem), 'kind': 'video',
+        'src': quote(f.relative_to(ROOT).as_posix()),  # đường dẫn tương đối từ index.html
+        'thumb': None, 'poster': None,
+    }
+    poster_file = f.parent / 'posters' / (f.stem + '.jpg')
+    if poster_file.is_file():
+        with Image.open(poster_file) as im:
+            item['thumb'] = jpeg_data_uri(cover(im, THUMB_SIZE), 80)
+            item['poster'] = jpeg_data_uri(cover(im, POSTER_SIZE), 82)
+        print(f'  {f.relative_to(ASSETS)}: video, có poster')
+    else:
+        print(f'  {f.relative_to(ASSETS)}: video, THIẾU poster — chạy node tools/build-video-posters.mjs')
+    return item
+
+
+items = (
+    [image_item(f) for f in files_in(ASSETS / 'images', IMAGE_EXTENSIONS)]
+    + [gif_item(f) for f in files_in(ASSETS / 'gifs', GIF_EXTENSIONS)]
+    + [video_item(f) for f in files_in(ASSETS / 'mp4', VIDEO_EXTENSIONS)]
+)
 
 OUT.write_text(
-    '/* Tự sinh bởi tools/build-backgrounds.py từ assets/images/ và assets/gifs/ — đừng sửa tay */\n'
+    '/* Tự sinh bởi tools/build-backgrounds.py từ assets/images, assets/gifs, assets/mp4 — đừng sửa tay */\n'
     'const PRESET_BACKGROUNDS=' + json.dumps(items, ensure_ascii=False, separators=(',', ':')) + ';\n',
     encoding='utf-8')
-print(f'→ {OUT.relative_to(ROOT)}: {len(items)} ảnh, {OUT.stat().st_size // 1024} KB')
+counts = {kind: sum(1 for i in items if i['kind'] == kind) for kind in ('image', 'gif', 'video')}
+print(f'→ {OUT.relative_to(ROOT)}: {counts["image"]} ảnh, {counts["gif"]} GIF, {counts["video"]} video, '
+      f'{OUT.stat().st_size // 1024} KB')

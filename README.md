@@ -1,82 +1,283 @@
-# Slide lời bài hát
+# Lyric Slide Maker
 
-Dán lời bài hát vào, trang tự chia thành slide để trình chiếu hoặc tải về PowerPoint (.pptx).
+Turn pasted song lyrics into presentation slides — ready to project full-screen in the browser or download as a PowerPoint (`.pptx`) file.
 
-## Chạy
+Built for worship teams, choirs and livestreams: section names (Verse, Chorus, Bridge…) are detected automatically, choruses are repeated for you, and Vietnamese / English lyrics can be shown together on bilingual slides.
 
-Không cần build. Mở `index.html` bằng trình duyệt (double-click) là chạy.
+No build step, no backend, no account — it is a static web page that runs entirely in the browser.
 
-Hoặc chạy server local và tự mở trình duyệt:
+---
 
+## Contents
+
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Usage](#usage)
+  - [Writing lyrics](#writing-lyrics)
+  - [Bilingual slides](#bilingual-slides)
+  - [Backgrounds](#backgrounds)
+  - [Presenting](#presenting)
+  - [Exporting to PowerPoint](#exporting-to-powerpoint)
+- [Adding preset backgrounds](#adding-preset-backgrounds)
+- [Development](#development)
+  - [Project structure](#project-structure)
+  - [Architecture](#architecture)
+  - [Automated check](#automated-check)
+  - [Translating the interface](#translating-the-interface)
+- [Deployment](#deployment)
+- [Browser support](#browser-support)
+- [Troubleshooting](#troubleshooting)
+- [License](#license)
+
+---
+
+## Features
+
+- **Automatic slide splitting** — choose 1, 2, 3, 4 or 6 lines per slide, or a whole section per slide. Lines are split evenly (5 lines at max 4 → 3 + 2, never 4 + 1).
+- **Section detection** — recognises Vietnamese and English section names (`ĐK`, `Lời 1`, `Phiên khúc`, `[Chorus]`, `Verse 2:`, `(Bridge)`…) and shows them at the top of each slide in English, Vietnamese or both, with one colour per section type.
+- **Chorus auto-repeat** — write `ĐK` / `Chorus` alone on a line and the chorus lyrics are inserted again.
+- **Chord removal** — chord-only lines (`C  G  Am  F`) and inline chords (`Hello [Am]world`) are stripped.
+- **Double-spaced lyrics fix** — lyrics copied from websites with a blank line between every line are detected and cleaned up.
+- **Bilingual slides** — Vietnamese on the top half, English on the bottom half, matched by section name rather than order.
+- **Mashups** — multi-line titles and `title` commands to insert a title slide for each song.
+- **Text options** — font, bold, uppercase, shadow, maximum size, uniform size across slides, and position: centre, top (always below the section name) or bottom (for livestream overlays).
+- **Backgrounds** — colour themes and gradients, plus a **Static** mode (still images) and a **Dynamic** mode (animated GIFs and looping MP4 / WebM videos).
+- **Full-screen presenter** with keyboard, click and swipe controls and a black-screen toggle.
+- **PowerPoint export** with real text boxes and one PowerPoint *section* per song section.
+- **Interface in English or Vietnamese**, light or dark mode.
+- **Drafts are saved automatically** in the browser (`localStorage`).
+
+## Quick start
+
+**Option 1 — open the file.** Double-click `index.html`. Everything works from `file://`.
+
+**Option 2 — local server** (opens the browser for you):
+
+```bash
+./run.sh          # or: npm start — port 8000, or the next free port
+./run.sh 3000     # choose a port
 ```
-./run.sh          # hoặc: npm start   (mặc định port 8000, bận thì tự tăng)
-./run.sh 3000     # chọn port khác
+
+`run.sh` uses Python 3 (falls back to `npx http-server` if Python is missing) and sends `Cache-Control: no-store`, so a normal refresh always loads the latest code.
+
+Requirements: a modern browser. An internet connection is needed only for Google Fonts and, when exporting, the PptxGenJS library from a CDN.
+
+## Usage
+
+### Writing lyrics
+
+Paste lyrics into the **Lyrics** box. A blank line starts a new section.
+
+```text
+Verse 1:
+First line of the verse
+Second line of the verse
+
+Chorus:
+Chorus line one
+Chorus line two
+
+Verse 2:
+…
+
+Chorus
 ```
 
-Khi sửa code, dùng VS Code + extension **Live Server** (chuột phải `index.html` → *Open with Live Server*) để trang tự tải lại mỗi khi lưu file.
+The final `Chorus` on its own line repeats the chorus (turn this off with **Auto-repeat chorus**). Click **See example** in the app for a complete sample.
 
-## Tự kiểm tra (Playwright)
+**Recognised section names** (case-insensitive, optional number, optional `[ ]` / `( )`, optional `:` `.` `-`):
 
-Cài một lần: `npm install && npx playwright install chromium`
+| Type | Vietnamese | English |
+|---|---|---|
+| Verse | `Lời`, `Phiên khúc`, `PK`, `Câu` | `Verse` |
+| Chorus | `ĐK`, `DK`, `Điệp khúc` | `Chorus`, `Refrain` |
+| Pre-chorus | `Tiền điệp khúc` | `Pre-Chorus` |
+| Bridge | `Cầu nối` | `Bridge` |
+| Intro | `Dạo đầu` | `Intro` |
+| Interlude | `Gian tấu` | `Interlude` |
+| Outro | `Kết`, `Đoạn kết` | `Outro`, `Ending`, `Coda` |
+| Tag / Hook | — | `Tag`, `Hook` |
 
+**Commands** — on a line of their own:
+
+| Command | Result |
+|---|---|
+| `title` / `tựa đề` | Title slide for the song at this point. If the lyrics start with it, no automatic title slide is added. |
+| `title: Vietnamese title \| English title` | Title slide with a custom title — e.g. the second song of a mashup. |
+| `empty` / `trống` | Empty slide (background only, no text) — unlike the black slide at the end. |
+
+For multiple song titles on the title slide, press **Enter** in the title field to put each title on its own line.
+
+### Bilingual slides
+
+Paste English lyrics into the second box. Sections are paired **by name**, not by order:
+
+- `Lời 1` / `Phiên khúc 1` ↔ `Verse 1`, `ĐK` ↔ `Chorus`, `Cầu nối` ↔ `Bridge`, and so on.
+- A chorus repeated several times in Vietnamese only needs to be written once in English.
+- If neither side has section names, sections are paired in order.
+- In a mashup, write `title` in both boxes to pair sections within each song.
+- Within a section, English lines are distributed in proportion to the Vietnamese lines on each slide.
+
+Sections that cannot be paired are listed in a warning under the English box. English text is drawn 2 pt smaller, in its own colour, below a divider.
+
+### Backgrounds
+
+- **Themes / colours** — pick a preset theme or set background, second background (gradient), text and English-text colours.
+- **Background image → Static** — preset images from `assets/images/`, your own `.jpg` / `.png` / `.webp`, or paste any copied image with **Ctrl+V**.
+- **Background image → Dynamic (GIF, video)** — preset GIFs from `assets/gifs/`, preset videos from `assets/mp4/`, or your own `.gif` / `.mp4` / `.webm`.
+  - **GIFs** animate in the preview, in the presenter and in PowerPoint slideshows.
+  - **Videos** play muted and looped in the **presenter**, and keep playing across slide changes instead of restarting. The preview thumbnails and the PowerPoint file show a still frame of the video.
+- Each mode only accepts its own file type and remembers its own selection. Click the selected preset again to remove it.
+- **Darken background image** adds a black overlay so text stays readable.
+
+Preset selections are restored on reload; uploaded or pasted images are not saved (too large for `localStorage`).
+
+### Presenting
+
+Click **Present** or any slide thumbnail.
+
+| Action | Keys / gesture |
+|---|---|
+| Next slide | `→` `↓` `Space` `Enter` `Page Down`, click the right two-thirds, swipe left |
+| Previous slide | `←` `↑` `Backspace` `Page Up`, click the left third, swipe right |
+| First / last slide | `Home` / `End` |
+| Black screen | `B` or `.` |
+| Exit | `Esc` |
+
+### Exporting to PowerPoint
+
+Click **Download PowerPoint**. The `.pptx` uses the same layout, font sizes and backgrounds as the preview, in 16:9 widescreen.
+
+- Text stays editable in PowerPoint; section names are separate coloured text boxes.
+- Slides are grouped into PowerPoint sections (`Verse 1`, `Chorus`, `Chorus (2)`…).
+- Animated GIF backgrounds are placed behind the text and animate during the slideshow.
+- Video backgrounds are **not** embedded (a 12 MB video on every slide would make the file huge); each slide uses a still frame of the video instead.
+- PowerPoint uses fonts installed on the presenting computer. If the chosen font is missing there, PowerPoint substitutes another; **Arial** is the safest choice.
+
+## Adding preset backgrounds
+
+| Folder | Files | Mode |
+|---|---|---|
+| `assets/images/` | `.jpg`, `.jpeg`, `.png`, `.webp` | Static |
+| `assets/gifs/` | `.gif` | Dynamic |
+| `assets/mp4/` | `.mp4`, `.webm` (H.264 / VP9, 1920×1080 recommended, seamless loop) | Dynamic |
+
+1. Drop the files into the matching folder. Use `snake_case` English names; the name becomes the preset's ID and tooltip (a trailing `_1920x1080_…` suffix is hidden).
+2. Rebuild the preset bundle (requires Node.js with the dev dependencies installed, and [Pillow](https://pypi.org/project/pillow/)):
+
+   ```bash
+   npm run build:backgrounds
+   ```
+
+   This runs two steps:
+   - `tools/build-video-posters.mjs` extracts a still frame from each new video into `assets/mp4/posters/` using Playwright's Chromium (no ffmpeg needed). Add `--force` to regenerate all posters.
+   - `tools/build-backgrounds.py` writes `js/preset-backgrounds.js`.
+
+Images and GIFs are embedded as data URIs so the app keeps working from `file://` (browsers block canvas access to images loaded from `file://` paths). Still images wider than 1920 px are downscaled; GIFs are kept byte-for-byte so they still animate. Videos are too large to embed: the bundle stores their **relative path** plus a thumbnail and poster frame, so the `assets/mp4/` folder must be deployed next to `index.html`. **Do not edit `js/preset-backgrounds.js` by hand.**
+
+## Development
+
+### Project structure
+
+```text
+index.html                 Page markup
+css/style.css              All styles (interface, slides, presenter)
+js/utils.js                Shared helpers: $, escapeHtml, toast
+js/i18n.js                 Interface strings (vi / en), t(), light / dark mode
+js/preset-backgrounds.js   Preset backgrounds — GENERATED by tools/build-backgrounds.py
+js/parser.js               Lyrics → sections: section names, chords, chorus repeat,
+                           Vietnamese ↔ English pairing, even line splitting
+js/background.js           Image / GIF / video store and slide background rendering (canvas)
+js/background-picker.js    "Background image" panel: Static / Dynamic, presets, upload, paste
+js/slides.js               Slide list, layout (computeLayout), font fitting, slide elements
+js/presenter.js            Full-screen presenter (persistent video layer for video backgrounds)
+js/export-pptx.js          PowerPoint export via PptxGenJS (loaded from a CDN on demand)
+js/example.js              Example lyrics
+js/app.js                  Entry point: options, render loop, draft saving, event wiring
+assets/images/             Source still backgrounds
+assets/gifs/               Source animated backgrounds
+assets/mp4/                Video backgrounds (served by path, not embedded)
+assets/mp4/posters/        Still frames of the videos — GENERATED by tools/build-video-posters.mjs
+tools/build-video-posters.mjs  Extracts poster frames from videos (Playwright)
+tools/build-backgrounds.py Builds js/preset-backgrounds.js from assets/
+tools/check.mjs            Headless end-to-end check (Playwright)
+tools/samples/             Sample lyrics used for testing
+run.sh                     Local static server without caching
 ```
-npm run check                                   # dùng lời ví dụ có sẵn
-npm run check -- loi.txt                        # dùng lời trong file
-npm run check -- --lang=vi --per=4 --pos=bottom # đổi tuỳ chọn
-npm run check -- vi.txt --en=en.txt             # song ngữ
-npm run check -- --bg=nen.gif                   # ảnh / GIF làm nền chung
+
+### Architecture
+
+The scripts are classic `<script>` files, not ES modules, so the page works when opened directly from disk. They share the global scope and are loaded in the order listed above. Every file only declares constants and functions; `app.js` loads last and calls the `init…()` functions to start the app.
+
+Rendering pipeline — runs whenever an option changes (debounced):
+
+```text
+render()                    app.js        read options, wait for fonts / background image
+ └─ buildSlides()           slides.js     parseLyrics() + matchSections() → slide list
+ └─ getBackground()         background.js draw the background once to a 1920×1080 JPEG (cached)
+ └─ sizeSlides()            slides.js     computeLayout() + fitFontSize() for every slide
+ └─ renderThumbnails()      app.js        createSlideElement() for each preview
 ```
 
-Script `tools/check.mjs` mở trang bằng Chromium headless, in danh sách slide (tên đoạn, lời, cỡ chữ), chụp ảnh toàn trang + từng slide, xuất thử .pptx rồi đọc lại nội dung, và báo lỗi JS/console/mạng. Kết quả nằm ở `tools/out/`. Thoát với mã 1 nếu có lỗi.
+The presenter and the PowerPoint export reuse the computed `state.slides`, so all three outputs always match.
 
-## Cấu trúc
+- **Layout** — `computeLayout()` returns the section label, text boxes and divider positions as percentages of the slide height.
+- **Font fitting** — `fitFontSize()` measures text on a hidden 1280×720 slide using binary search. It keeps each lyric line on one line unless the text would drop below 44 px. Slides are displayed with `cqw` units, so thumbnails and the presenter scale exactly. PowerPoint sizes use `pt = px × 0.75`.
+- **Backgrounds** — each background becomes one CSS class in `<style id="bgRules">`, so the large data URI appears once no matter how many slides use it. GIFs are a separate CSS layer above the JPEG so they keep animating. Videos are drawn into the JPEG as their poster frame; the presenter adds a single `<video>` element under the slides, so the video keeps playing when the slide changes.
 
-```
-index.html                 Khung giao diện
-css/style.css              Toàn bộ style (giao diện + slide + màn hình trình chiếu)
-js/utils.js                Hàm dùng chung: $, escapeHtml, toast
-js/i18n.js                 Chữ giao diện tiếng Việt / tiếng Anh (I18N, t()) + chế độ sáng / tối
-js/preset-backgrounds.js   Ảnh nền có sẵn — TỰ SINH từ assets/ bởi tools/build-backgrounds.py
-js/parser.js               Tách lời thành đoạn: nhận tên đoạn (ĐK, Lời 1, Phiên khúc, [Chorus]…),
-                           bỏ hợp âm, tự lặp điệp khúc, ghép đoạn Việt ↔ Anh, chia đều dòng mỗi slide
-js/background.js           Kho ảnh (có sẵn + tải lên) và vẽ nền slide bằng canvas
-js/background-picker.js    Mục "Ảnh nền": chế độ Tĩnh / Động, ảnh có sẵn, tải lên, dán ảnh
-js/slides.js               Tạo danh sách slide, bố cục (computeLayout), tự co cỡ chữ, dựng phần tử slide
-js/presenter.js            Màn hình trình chiếu (phím tắt, bấm, vuốt)
-js/export-pptx.js          Xuất .pptx bằng PptxGenJS (tải từ CDN khi bấm nút)
-js/example.js              Lời bài hát ví dụ
-js/app.js                  Khởi động: đọc tuỳ chọn, vẽ lại (render), lưu bản nháp, gắn sự kiện
-assets/images/             Ảnh nền gốc (.jpg/.png/.webp)
-assets/gifs/               Nền GIF chuyển động (.gif)
+### Automated check
+
+One-time setup:
+
+```bash
+npm install
+npx playwright install chromium
 ```
 
-Các file JS là script thường (không phải ES module) để mở trực tiếp bằng `file://` vẫn chạy — chúng dùng chung phạm vi toàn cục. Mỗi file chỉ khai báo hằng và hàm; `app.js` nạp cuối cùng và gọi các hàm `init…()` để khởi động. Thứ tự nạp trong `index.html` đúng như danh sách trên.
+Run:
 
-Luồng chính: ô tuỳ chọn thay đổi → `render()` (app.js) → `buildSlides()` (slides.js, dùng `parseLyrics` + `matchSections`) → `getBackground()` (background.js) → `sizeSlides()` → `createSlideElement()` cho thumbnail; trình chiếu và .pptx dùng lại `state.slides` đã tính sẵn.
+```bash
+npm run check                                     # built-in example lyrics
+npm run check -- lyrics.txt                       # lyrics from a file
+npm run check -- vi.txt --en=en.txt               # bilingual
+npm run check -- --lang=vi --per=4 --pos=bottom   # section-name language, lines per slide, position
+npm run check -- --bg=assets/gifs/_christmas_01.gif  # background (.gif / .mp4 / .webm switch to Dynamic mode)
+npm run check -- --ui=en --theme=light            # interface language and theme
+```
 
-## Tính năng
+`tools/check.mjs` opens the page in headless Chromium, prints every slide (section, lyrics, font size), takes screenshots of the page and of each slide, exports a `.pptx` and reads its contents back, and reports any JavaScript, console or network errors. Output goes to `tools/out/` (git-ignored). The process exits with code `1` if any error is found, so it can run in CI.
 
-- **Tên đoạn (Verse, Chorus, Bridge…)** hiện ở đầu mỗi slide — bằng tiếng Anh, tiếng Việt hoặc cả hai (“Lời 1 · Verse 1”), mỗi loại đoạn một màu (Verse xanh dương, Chorus vàng, Pre-Chorus cam, Bridge hồng, Intro/Interlude xanh lá, Outro tím). Có tuỳ chọn tô màu cả lời theo đoạn. Trên nền sáng tự đổi sang tông màu đậm.
-- **Song ngữ:** dán lời tiếng Anh vào ô thứ hai → tiếng Việt nửa trên, tiếng Anh nửa dưới (màu riêng, nhỏ hơn 2pt), đường kẻ rộng 3/4 slide ở giữa. Slide không có lời tiếng Anh thì chỉ hiện một ngôn ngữ.
-  - **Tự ghép theo tên đoạn** (hàm `matchSections` trong `parser.js`), không cần cùng thứ tự: Lời 1 (hoặc Phiên khúc 1) ↔ Verse 1, ĐK/Điệp khúc ↔ Chorus, Cầu nối ↔ Bridge, Tiền điệp khúc ↔ Pre-Chorus… Điệp khúc lặp lại nhiều lần bên tiếng Việt thì bên tiếng Anh chỉ cần ghi 1 lần. Nếu cả hai bên đều không ghi tên đoạn thì ghép theo thứ tự. Đoạn không ghép được sẽ được cảnh báo dưới ô tiếng Anh.
-  - Trong một đoạn, dòng tiếng Anh được chia theo tỉ lệ với dòng tiếng Việt.
-- **Tựa đề song ngữ, nhiều dòng:** ô tên bài nhấn Enter để xuống dòng (mashup 2 bài → mỗi tên 1 dòng). Điền "Tên tiếng Anh" → slide tựa đề có tên Việt nửa trên, tên Anh (cùng màu chữ tiếng Anh) + tác giả nửa dưới.
-- **Dòng lệnh trong ô lời** (đứng 1 mình trên 1 dòng, không phân biệt hoa thường, có thể để trong ngoặc như `[empty]`):
-  - `title` / `tựa đề` → chèn slide tựa đề của bài tại chỗ đó. Nếu lời bắt đầu bằng `title` thì không thêm tựa đề tự động nữa.
-  - `title: Tên Việt | Tên Anh` → slide tựa đề tuỳ ý (VD bài thứ 2 trong mashup).
-  - `empty` / `trống` → slide trống (chỉ có nền, không chữ) — khác với “màn đen” cuối bài.
-  - Mashup song ngữ: ghi `title` ở cả hai ô lời để tách từng bài → đoạn được ghép trong phạm vi từng bài (Verse 1 của bài 2 ↔ Verse 1 của bài 2).
-- **Cỡ chữ đồng đều** (bật mặc định): mọi slide lời dùng chung một cỡ — slide dài nhất quyết định.
-- **Giao diện song ngữ & sáng / tối:** nút **VI | EN** và ☀/☾ trên thanh đầu trang. Chỉ đổi chữ của giao diện — lời và tên đoạn trên slide vẫn theo tuỳ chọn *Tên đoạn hiển thị*. Lần đầu mở trang: ngôn ngữ theo trình duyệt, sáng/tối theo hệ điều hành; sau đó được nhớ. Thêm/sửa chữ giao diện: sửa cả 2 bảng `vi` và `en` trong `js/i18n.js`.
-- **Ảnh nền — 2 chế độ:** *Tĩnh* chỉ hiện và chỉ nhận ảnh thường (`assets/images/`, .jpg/.png/.webp); *Động (GIF)* chỉ hiện và chỉ nhận .gif (`assets/gifs/`). Chọn sai loại file thì trang báo và không đổi nền. Mỗi chế độ nhớ ảnh đã chọn riêng, đổi qua lại không mất.
-- **Ảnh nền có sẵn:** chọn ở mục Nền → *Ảnh có sẵn* / *GIF có sẵn* (bấm lại ảnh đang chọn để bỏ). Lựa chọn được nhớ khi tải lại trang (ảnh tự tải lên/dán thì không — quá lớn để lưu). Thêm ảnh: bỏ file .jpg/.png/.webp vào `assets/images/` rồi chạy `python3 tools/build-backgrounds.py` (cần Pillow) để sinh lại `js/preset-backgrounds.js` — ảnh được nhúng dạng data URI để mở bằng `file://` vẫn dùng được.
-- **Nền GIF chuyển động:** chuyển sang chế độ *Động (GIF)* rồi chọn file .gif ở *GIF của bạn* (hoặc bỏ .gif vào `assets/gifs/` để thành ảnh có sẵn). GIF chạy khi xem trước và trình chiếu; trong .pptx, GIF là ảnh phủ kín slide (nằm dưới chữ) nên PowerPoint cũng chạy chuyển động khi trình chiếu. Làm tối ảnh nền vẫn áp dụng (lớp đen mờ phía trên GIF).
-- **Ảnh nền từ clipboard:** copy ảnh rồi nhấn Ctrl+V ở bất kỳ đâu trên trang, hoặc bấm *📋 Dán ảnh* (chỉ ở chế độ Tĩnh).
-- **Thanh kéo giữa phần chỉnh sửa và xem trước:** kéo để mở rộng phần chỉnh sửa (từ ~760px trở lên, lời Việt/Anh nằm cạnh nhau và các mục tuỳ chọn chia cột), nhấp đúp để chuyển giữa độ rộng mặc định và ~60% màn hình, hoặc chọn thanh rồi dùng phím ← →. Độ rộng được nhớ khi tải lại trang.
-- **Xuất .pptx:** tên đoạn là ô chữ riêng có màu; file được chia thành các *Section* của PowerPoint theo đoạn (Verse 1, Chorus, Chorus (2)…).
+### Translating the interface
 
-## Ghi chú
+All interface text lives in `js/i18n.js`, in two tables: `I18N.vi` and `I18N.en`.
 
-- **Bố cục:** hàm `computeLayout` trong `slides.js` tính vị trí (theo % chiều cao) của tên đoạn, ô lời và đường kẻ — dùng chung cho xem trước, trình chiếu và .pptx.
-- **Cỡ chữ:** ưu tiên giữ mỗi câu trên 1 dòng, chỉ cho xuống dòng khi chữ sẽ nhỏ hơn 44px. Slide được đo ở kích thước gốc 1280×720 px (hàm `fitFontSize` trong `slides.js`), rồi hiển thị bằng đơn vị `cqw` nên đúng tỉ lệ ở mọi kích thước. Khi xuất PowerPoint: pt = px × 0.75.
-- **Font khi xuất .pptx:** PowerPoint dùng font cài trên máy. Nếu máy chiếu không có font đã chọn thì PowerPoint sẽ thay font khác; chọn Arial cho chắc.
+- In HTML, attach strings with `data-i18n` (text), `data-i18n-html` (text with markup), `data-i18n-ph` (placeholder), `data-i18n-title` (tooltip) or `data-i18n-aria` (`aria-label`).
+- In JavaScript, use `t('key')` or `t('key', { n: 5 })` for strings with `{n}` placeholders.
+- **Add every new key to both tables.** Missing English keys fall back to Vietnamese.
+
+Interface language only affects the app's own text. Lyrics and section names on the slides follow the **Section name language** option.
+
+## Deployment
+
+The app is fully static. Deploy the repository root to any static host — GitHub Pages, Netlify, Vercel, Cloudflare Pages, S3, or any web server. Files that are not needed in production: `tools/`, `node_modules/`, `package*.json`, `run.sh`, `assets/mp4/posters/` (already embedded in the bundle). `assets/mp4/` **is** needed if you use the preset videos — about 12 MB per video, so consider a CDN or Git LFS for large collections.
+
+For GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / root**.
+
+## Browser support
+
+Current versions of Chrome, Edge, Firefox and Safari. The app relies on CSS container queries (`cqw`), `:has()`, `color-scheme`, the Clipboard API (for the **Paste** button) and the Fullscreen API.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| No slides appear after updating the code | The browser is mixing cached old scripts with new ones. Press **Ctrl+Shift+R** (**Cmd+Shift+R** on macOS) to hard-reload. `run.sh` disables caching to prevent this. |
+| **Paste** button says clipboard access is blocked | Press **Ctrl+V** anywhere on the page instead. |
+| Download fails with "Couldn't load the PowerPoint library" | The export needs internet access to load PptxGenJS from jsDelivr or unpkg. |
+| Video background shows only a still image | Videos play in the **presenter** only; thumbnails and PowerPoint use a still frame. If the presenter is still static, the browser may not support the video codec — use H.264 MP4 or VP9 WebM. |
+| Fonts look different in PowerPoint | Install the font on the presenting computer, or choose **Arial**. |
+| English lyrics are on the wrong slides | Give sections matching names on both sides; the warning under the English box lists unmatched sections. |
+
+## License
+
+No license has been chosen yet. Until a `LICENSE` file is added, all rights are reserved by the author.

@@ -7,7 +7,7 @@
 //       npm run check -- file.txt (dùng lời trong file)
 //       npm run check -- --lang=vi --per=4 --pos=bottom
 //       npm run check -- vi.txt --en=en.txt   (song ngữ)
-//       npm run check -- --bg=nen.gif         (ảnh/GIF làm nền chung; .gif tự chuyển sang chế độ Động)
+//       npm run check -- --bg=nen.gif         (ảnh/GIF/video làm nền chung; .gif/.mp4/.webm tự chuyển sang chế độ Động)
 //       npm run check -- --ui=en --theme=light (ngôn ngữ giao diện, chế độ sáng/tối)
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
@@ -30,7 +30,11 @@ const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, 
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`console.${m.type()}: ${m.text()}`); });
-page.on('requestfailed', (r) => errors.push(`requestfailed: ${r.url()} (${r.failure()?.errorText})`));
+page.on('requestfailed', (r) => {
+  // Trình duyệt tự huỷ phần tải còn lại của video khi không cần nữa — không phải lỗi
+  if (r.resourceType() === 'media' && r.failure()?.errorText === 'net::ERR_ABORTED') return;
+  errors.push(`requestfailed: ${r.url()} (${r.failure()?.errorText})`);
+});
 
 if (flag('ui') || flag('theme')) await ctx.addInitScript(([ui, th]) => {
   if (ui) localStorage.setItem('lyricSlides.lang', ui);
@@ -56,11 +60,11 @@ await page.waitForTimeout(800); // debounce + fit
 
 // Ảnh / GIF làm nền (--bg=file)
 if (flag('bg')) {
-  await page.click(`#bgMode [data-mode=${/\.gif$/i.test(flag('bg')) ? 'dynamic' : 'static'}]`);
+  await page.click(`#bgMode [data-mode=${/\.(gif|mp4|webm)$/i.test(flag('bg')) ? 'dynamic' : 'static'}]`);
   await page.setInputFiles('#bgFile', flag('bg')); await page.waitForTimeout(800); }
 
 // Danh sách slide
-const slides = await page.evaluate(() => state.slides.map((s) => ({ type: s.type, label: s.label || '', rep: !!s.repeated, lines: s.lines || [], en: s.linesEn || [], fs: s.fontSize, bg: s.background && s.background.gif ? 'GIF' : '' })));
+const slides = await page.evaluate(() => state.slides.map((s) => ({ type: s.type, label: s.label || '', rep: !!s.repeated, lines: s.lines || [], en: s.linesEn || [], fs: s.fontSize, bg: s.background && s.background.gif ? 'GIF' : s.background && s.background.video ? 'VIDEO' : '' })));
 console.log(`\n== ${slides.length} slide ==`);
 slides.forEach((s, i) => {
   const head = s.type === 'lyric' ? `[${s.label || '—'}${s.rep ? ' ↻' : ''}]` : `(${s.type})`;

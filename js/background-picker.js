@@ -1,15 +1,18 @@
-/* Mục "Ảnh nền" bên trái: chế độ Tĩnh / Động, ảnh có sẵn, tải ảnh lên, dán ảnh.
+/* Mục "Ảnh nền" bên trái: chế độ Tĩnh / Động, nền có sẵn, tải file lên, dán ảnh.
 
    - Tĩnh:  chỉ ảnh thường (assets/images → .jpg .png .webp)
-   - Động:  chỉ GIF (assets/gifs → .gif)
+   - Động:  GIF (assets/gifs → .gif) và video (assets/mp4 → .mp4 .webm)
    Mỗi chế độ nhớ ảnh đã chọn riêng (state.imageByMode), đổi qua lại không mất lựa chọn.
    Ảnh đang dùng: state.imageId ('' = không có ảnh). */
 
 /** File được nhận ở ô chọn file của từng chế độ. */
 const ACCEPTED_FILES = {
   static: '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp',
-  dynamic: '.gif,image/gif',
+  dynamic: '.gif,image/gif,.mp4,.webm,video/mp4,video/webm',
 };
+
+/** Nhãn nhỏ ở góc ảnh trong danh sách chọn. */
+const KIND_BADGES = { gif: 'GIF', video: 'VIDEO' };
 
 /** Ảnh có sẵn — sinh từ assets/ bởi tools/build-backgrounds.py (js/preset-backgrounds.js). */
 const PRESETS = typeof PRESET_BACKGROUNDS !== 'undefined' ? PRESET_BACKGROUNDS : [];
@@ -17,10 +20,11 @@ const presetImageId = (preset) => 'p:' + preset.id;
 
 const isDynamicMode = () => state.imageMode === 'dynamic';
 const isGifFile = (blob) => blob.type === 'image/gif' || /\.gif$/i.test(blob.name || '');
+const isVideoFile = (blob) => /^video\//.test(blob.type) || /\.(mp4|webm)$/i.test(blob.name || '');
 
 function initBackgroundPicker() {
   for (const preset of PRESETS) {
-    registerImage(presetImageId(preset), preset.src);
+    registerImage(presetImageId(preset), preset.src, preset.kind, preset.poster || null);
     $('presets').appendChild(createPresetButton(preset));
   }
   document.querySelectorAll('#bgMode button').forEach((button) => {
@@ -38,10 +42,12 @@ function initBackgroundPicker() {
 function createPresetButton(preset) {
   const id = presetImageId(preset);
   const button = document.createElement('button');
-  button.className = 'preset' + (isGifDataUri(preset.src) ? ' gif' : '');
+  button.className = 'preset';
   button.dataset.img = id;
+  button.dataset.mode = isAnimatedKind(preset.kind) ? 'dynamic' : 'static';
+  if (KIND_BADGES[preset.kind]) button.dataset.badge = KIND_BADGES[preset.kind];
   button.title = preset.name;
-  button.style.backgroundImage = `url("${preset.thumb}")`;
+  if (preset.thumb) button.style.backgroundImage = `url("${preset.thumb}")`;
   // Bấm lại ảnh đang chọn = bỏ ảnh
   button.onclick = () => selectImage(state.imageId === id ? '' : id);
   return button;
@@ -77,7 +83,7 @@ function updateImageModeUi() {
 
   let visibleCount = 0;
   document.querySelectorAll('#presets .preset').forEach((button) => {
-    const visible = button.classList.contains('gif') === dynamic;
+    const visible = button.dataset.mode === state.imageMode;
     button.hidden = !visible;
     if (visible) visibleCount++;
   });
@@ -87,7 +93,7 @@ function updateImageModeUi() {
   $('upLbl').textContent = t(dynamic ? 'upDynamic' : 'upStatic');
   $('upHint').innerHTML = t(dynamic ? 'hintUpDynamic' : 'hintUpStatic');
   $('bgFile').accept = ACCEPTED_FILES[state.imageMode];
-  $('pasteImg').hidden = dynamic; // clipboard hầu như không giữ được GIF động
+  $('pasteImg').hidden = dynamic; // clipboard hầu như không giữ được GIF động hay video
 
   highlightSelectedPreset();
 }
@@ -102,13 +108,15 @@ function highlightSelectedPreset() {
 
 async function useUploadedImage(blob, successMessage) {
   // Mỗi chế độ chỉ nhận đúng loại file của nó
-  if (isGifFile(blob) !== isDynamicMode()) {
+  const isVideo = isVideoFile(blob);
+  const isAnimated = isGifFile(blob) || isVideo;
+  if (isAnimated !== isDynamicMode()) {
     $('bgFile').value = '';
     toast(t(isDynamicMode() ? 'needGif' : 'needStatic'));
     return;
   }
   try {
-    const id = await addUploadedImage(blob);
+    const id = isVideo ? await addUploadedVideo(blob) : await addUploadedImage(blob);
     state.imageId = id;
     state.imageByMode[state.imageMode] = id;
     highlightSelectedPreset();
@@ -164,11 +172,11 @@ function backgroundPickerSaveData() {
 }
 
 function restoreBackgroundPicker(saved) {
-  // Ảnh có sẵn còn tồn tại và đúng loại (GIF hay không) thì mới dùng lại
-  const presetIfValid = (name, wantGif) => {
+  // Nền có sẵn còn tồn tại và đúng chế độ (động hay tĩnh) thì mới dùng lại
+  const presetIfValid = (name, wantAnimated) => {
     const id = 'p:' + name;
     const image = name && IMAGES.get(id);
-    return image && image.isGif === wantGif ? id : '';
+    return image && isAnimatedKind(image.kind) === wantAnimated ? id : '';
   };
 
   let { bgMode, bgStatic, bgDynamic } = saved;

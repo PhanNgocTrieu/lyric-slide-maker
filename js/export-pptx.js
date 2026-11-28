@@ -37,6 +37,8 @@ async function exportPptx() {
     const presentation = buildPresentation(slides, options);
     const blob = await presentation.write({ outputType: 'blob' });
     await saveFile(blob, pptxFileName(options));
+    // Video không nhúng được vào từng slide (quá nặng) → .pptx dùng khung hình tĩnh của video
+    if (slides.some((slide) => slide.background && slide.background.video)) toast(t('videoPptx'));
   } catch (err) {
     toast(err.message || t('pptxErr'));
   } finally {

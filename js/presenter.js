@@ -1,5 +1,8 @@
 /* Màn hình trình chiếu toàn màn hình.
 
+   Nền video: 1 thẻ <video id="stageVideo"> nằm cố định dưới slide và chạy liên tục —
+   chuyển slide không làm video chạy lại từ đầu. Slide phía trên trong suốt, chỉ giữ lớp làm tối.
+
    Điều khiển: ← → / Space / Enter / PageUp / PageDown, Home / End,
    B hoặc . = màn đen, Esc = thoát; bấm nửa trái / phải màn hình; vuốt trên điện thoại. */
 
@@ -27,14 +30,45 @@ function openPresenter(index = 0) {
 
 function closePresenter() {
   overlay().hidden = true;
+  $('stageVideo').pause();
   exitFullscreen();
 }
 
 function showCurrentSlide() {
+  const slide = state.slides[presenter.index];
+  const element = createSlideElement(slide, readOptions());
+
+  const background = slide.background;
+  const videoSrc = background && background.video;
+  if (videoSrc) {
+    // Slide trong suốt để thấy video bên dưới; chỉ giữ lớp làm tối
+    element.style.background = `rgba(0,0,0,${background.dim / 100})`;
+  }
+  showStageVideo(videoSrc);
+
   const stage = $('stage');
-  stage.innerHTML = '';
-  stage.appendChild(createSlideElement(state.slides[presenter.index], readOptions()));
+  const previous = stage.querySelector('.slide');
+  if (previous) previous.remove();
+  stage.appendChild(element);
   $('pCtr').textContent = `${presenter.index + 1} / ${state.slides.length}`;
+}
+
+/** Bật / tắt video nền. Cùng video thì chạy tiếp, không nạp lại. */
+function showStageVideo(src) {
+  const video = $('stageVideo');
+  if (!src) {
+    video.hidden = true;
+    video.pause();
+    return;
+  }
+  video.hidden = false;
+  video.muted = true; // trình duyệt chỉ cho tự chạy video không tiếng
+  if (video.dataset.src !== src) {
+    video.dataset.src = src;
+    video.src = src;
+  }
+  const playing = video.play();
+  if (playing && playing.catch) playing.catch(() => {});
 }
 
 function goToSlide(index) {
