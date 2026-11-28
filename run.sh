@@ -22,7 +22,19 @@ echo "▶ Slide lời bài hát: $URL  (Ctrl+C để dừng)"
 ) &
 
 if command -v python3 >/dev/null; then
-  exec python3 -m http.server "$PORT" --bind 127.0.0.1
+  # Server tĩnh có header "không cache": sửa code xong chỉ cần F5, trình duyệt
+  # không dùng lại file .js cũ (lẫn file cũ + mới sẽ làm trang lỗi, không ra slide).
+  exec python3 - "$PORT" <<'PY'
+import sys
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+class NoCacheHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
+ThreadingHTTPServer(('127.0.0.1', int(sys.argv[1])), NoCacheHandler).serve_forever()
+PY
 elif command -v npx >/dev/null; then
   exec npx --yes http-server -p "$PORT" -a 127.0.0.1 -c-1
 else

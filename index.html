@@ -35,17 +35,11 @@ document.documentElement.dataset.theme=v;})();</script>
         <div><label class="f" for="titleEn" data-i18n="lblTitleEn">Tên tiếng Anh</label><textarea id="titleEn" class="tl" rows="1" data-i18n-ph="phTitleEn" placeholder="VD: Amazing Grace"></textarea></div>
       </div>
       <div class="row">
-        <p class="hint" style="flex-basis:100%" data-i18n-html="hintTitle">Nhấn <b>Enter</b> để xuống dòng — VD: mashup 2 bài thì ghi mỗi tên bài 1 dòng.</p>
+        <p class="hint full" data-i18n-html="hintTitle">Nhấn <b>Enter</b> để xuống dòng — VD: mashup 2 bài thì ghi mỗi tên bài 1 dòng.</p>
       </div>
       <div class="row">
         <div><label class="f" for="artist" data-i18n="lblArtist">Tác giả / ca sĩ</label><input type="text" id="artist" data-i18n-ph="phArtist" placeholder="Không bắt buộc"></div>
       </div>
-      <label class="f" for="link" data-i18n="lblLink">Link lời bài hát</label>
-      <div class="linkrow">
-        <input type="url" id="link" placeholder="https://…">
-        <a class="btn" id="openLink" href="#" target="_blank" rel="noopener" data-i18n="openLink">Mở ↗</a>
-      </div>
-      <p class="hint" data-i18n-html="hintLink">Trình duyệt không cho trang này tự đọc nội dung từ trang web khác, nên hãy <b>mở link → copy lời → dán vào ô bên dưới</b>.</p>
       <div class="lyr-cols"><div>
       <label class="f" for="lyrics" data-i18n="lblLyrics">Lời bài hát</label>
       <textarea id="lyrics" spellcheck="false" data-i18n-ph="phLyrics" placeholder="Dán lời bài hát vào đây…&#10;&#10;Mỗi đoạn cách nhau 1 dòng trống.&#10;Dòng như “ĐK:”, “Lời 1”, “[Chorus]” sẽ được nhận ra là tên đoạn."></textarea>
@@ -98,6 +92,7 @@ document.documentElement.dataset.theme=v;})();</script>
         <div><label class="f" for="pos" data-i18n="lblPos">Vị trí</label>
           <select id="pos">
             <option value="center" data-i18n="posCenter">Giữa màn hình</option>
+            <option value="top" data-i18n="posTop">Phía trên</option>
             <option value="bottom" data-i18n="posBottom">Phía dưới (livestream)</option>
           </select></div>
       </div>
@@ -139,7 +134,7 @@ document.documentElement.dataset.theme=v;})();</script>
         <div class="presets" id="presets"></div>
       </div>
       <label class="f" id="upLbl" for="bgFile">Ảnh của bạn</label>
-      <div class="file"><input type="file" id="bgFile" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><button class="btn" id="pasteImg" style="padding:6px 10px" data-i18n-title="tipPaste" title="Dán ảnh đang copy trong clipboard">📋 <span data-i18n="pasteImg">Dán ảnh</span></button><button class="btn" id="clearImg" style="padding:6px 10px" data-i18n="clearImg">Bỏ ảnh</button></div>
+      <div class="file"><input type="file" id="bgFile" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><button class="btn sm" id="pasteImg" data-i18n-title="tipPaste" title="Dán ảnh đang copy trong clipboard">📋 <span data-i18n="pasteImg">Dán ảnh</span></button><button class="btn sm" id="clearImg" data-i18n="clearImg">Bỏ ảnh</button></div>
       <p class="hint" id="upHint"></p>
       <label class="f" for="dim"><span data-i18n="lblDim">Làm tối ảnh nền</span> <span id="dimVal" class="opt"></span></label>
       <input type="range" id="dim" min="0" max="85" value="45">
@@ -166,10 +161,16 @@ document.documentElement.dataset.theme=v;})();</script>
 <div id="toast"></div>
 <style id="bgRules"></style>
 
+<script src="js/utils.js"></script>
 <script src="js/i18n.js"></script>
-<script src="js/backgrounds.js"></script>
+<script src="js/preset-backgrounds.js"></script>
 <script src="js/parser.js"></script>
+<script src="js/background.js"></script>
+<script src="js/background-picker.js"></script>
+<script src="js/slides.js"></script>
+<script src="js/presenter.js"></script>
 <script src="js/export-pptx.js"></script>
+<script src="js/example.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -60,7 +60,7 @@ if (flag('bg')) {
   await page.setInputFiles('#bgFile', flag('bg')); await page.waitForTimeout(800); }
 
 // Danh sách slide
-const slides = await page.evaluate(() => state.slides.map((s) => ({ type: s.type, label: s.label || '', rep: !!s.rep, lines: s.lines || [], en: s.en || [], fs: s.fs, bg: s.bg && s.bg.gif ? 'GIF' : '' })));
+const slides = await page.evaluate(() => state.slides.map((s) => ({ type: s.type, label: s.label || '', rep: !!s.repeated, lines: s.lines || [], en: s.linesEn || [], fs: s.fontSize, bg: s.background && s.background.gif ? 'GIF' : '' })));
 console.log(`\n== ${slides.length} slide ==`);
 slides.forEach((s, i) => {
   const head = s.type === 'lyric' ? `[${s.label || '—'}${s.rep ? ' ↻' : ''}]` : `(${s.type})`;
@@ -71,11 +71,11 @@ slides.forEach((s, i) => {
 await page.screenshot({ path: path.join(out, 'page.png'), fullPage: true });
 await page.setViewportSize({ width: 1280, height: 720 });
 for (let i = 0; i < slides.length; i++) {
-  await page.evaluate((i) => { present(i); }, i);
+  await page.evaluate((i) => { openPresenter(i); }, i);
   await page.waitForTimeout(80);
   await page.locator('#stage .slide').screenshot({ path: path.join(out, `slide-${String(i + 1).padStart(2, '0')}.png`) });
 }
-await page.evaluate(() => closeP());
+await page.evaluate(() => closePresenter());
 await page.setViewportSize({ width: 1400, height: 1000 });
 
 // Xuất PPTX

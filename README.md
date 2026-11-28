@@ -32,20 +32,27 @@ Script `tools/check.mjs` mở trang bằng Chromium headless, in danh sách slid
 ## Cấu trúc
 
 ```
-index.html          Khung giao diện
-css/style.css       Toàn bộ style (giao diện + slide + màn hình trình chiếu)
-js/parser.js        Tách lời thành đoạn: nhận tên đoạn (ĐK, Lời 1, Phiên khúc, [Chorus]…),
-                    bỏ hợp âm, tự lặp điệp khúc, chia đều số dòng mỗi slide
-js/app.js           Tuỳ chọn, tạo nền (canvas), tự co cỡ chữ, xem trước, trình chiếu,
-                    lưu bản nháp vào localStorage
-js/i18n.js          Chữ giao diện tiếng Việt / tiếng Anh (I18N, t()) + chế độ sáng / tối
-js/export-pptx.js   Xuất .pptx bằng PptxGenJS (tải từ CDN khi bấm nút)
-js/backgrounds.js   Ảnh nền có sẵn — TỰ SINH từ assets/images/ + assets/gifs/ bởi tools/build-backgrounds.py
-assets/images/      Ảnh nền gốc (.jpg/.png/.webp)
-assets/gifs/        Nền GIF chuyển động (.gif)
+index.html                 Khung giao diện
+css/style.css              Toàn bộ style (giao diện + slide + màn hình trình chiếu)
+js/utils.js                Hàm dùng chung: $, escapeHtml, toast
+js/i18n.js                 Chữ giao diện tiếng Việt / tiếng Anh (I18N, t()) + chế độ sáng / tối
+js/preset-backgrounds.js   Ảnh nền có sẵn — TỰ SINH từ assets/ bởi tools/build-backgrounds.py
+js/parser.js               Tách lời thành đoạn: nhận tên đoạn (ĐK, Lời 1, Phiên khúc, [Chorus]…),
+                           bỏ hợp âm, tự lặp điệp khúc, ghép đoạn Việt ↔ Anh, chia đều dòng mỗi slide
+js/background.js           Kho ảnh (có sẵn + tải lên) và vẽ nền slide bằng canvas
+js/background-picker.js    Mục "Ảnh nền": chế độ Tĩnh / Động, ảnh có sẵn, tải lên, dán ảnh
+js/slides.js               Tạo danh sách slide, bố cục (computeLayout), tự co cỡ chữ, dựng phần tử slide
+js/presenter.js            Màn hình trình chiếu (phím tắt, bấm, vuốt)
+js/export-pptx.js          Xuất .pptx bằng PptxGenJS (tải từ CDN khi bấm nút)
+js/example.js              Lời bài hát ví dụ
+js/app.js                  Khởi động: đọc tuỳ chọn, vẽ lại (render), lưu bản nháp, gắn sự kiện
+assets/images/             Ảnh nền gốc (.jpg/.png/.webp)
+assets/gifs/               Nền GIF chuyển động (.gif)
 ```
 
-Các file JS là script thường (không phải ES module) để mở trực tiếp bằng `file://` vẫn chạy. Thứ tự nạp trong `index.html`: `i18n.js` → `backgrounds.js` → `parser.js` → `export-pptx.js` → `app.js`.
+Các file JS là script thường (không phải ES module) để mở trực tiếp bằng `file://` vẫn chạy — chúng dùng chung phạm vi toàn cục. Mỗi file chỉ khai báo hằng và hàm; `app.js` nạp cuối cùng và gọi các hàm `init…()` để khởi động. Thứ tự nạp trong `index.html` đúng như danh sách trên.
+
+Luồng chính: ô tuỳ chọn thay đổi → `render()` (app.js) → `buildSlides()` (slides.js, dùng `parseLyrics` + `matchSections`) → `getBackground()` (background.js) → `sizeSlides()` → `createSlideElement()` cho thumbnail; trình chiếu và .pptx dùng lại `state.slides` đã tính sẵn.
 
 ## Tính năng
 
@@ -62,7 +69,7 @@ Các file JS là script thường (không phải ES module) để mở trực ti
 - **Cỡ chữ đồng đều** (bật mặc định): mọi slide lời dùng chung một cỡ — slide dài nhất quyết định.
 - **Giao diện song ngữ & sáng / tối:** nút **VI | EN** và ☀/☾ trên thanh đầu trang. Chỉ đổi chữ của giao diện — lời và tên đoạn trên slide vẫn theo tuỳ chọn *Tên đoạn hiển thị*. Lần đầu mở trang: ngôn ngữ theo trình duyệt, sáng/tối theo hệ điều hành; sau đó được nhớ. Thêm/sửa chữ giao diện: sửa cả 2 bảng `vi` và `en` trong `js/i18n.js`.
 - **Ảnh nền — 2 chế độ:** *Tĩnh* chỉ hiện và chỉ nhận ảnh thường (`assets/images/`, .jpg/.png/.webp); *Động (GIF)* chỉ hiện và chỉ nhận .gif (`assets/gifs/`). Chọn sai loại file thì trang báo và không đổi nền. Mỗi chế độ nhớ ảnh đã chọn riêng, đổi qua lại không mất.
-- **Ảnh nền có sẵn:** chọn ở mục Nền → *Ảnh có sẵn* / *GIF có sẵn* (bấm lại ảnh đang chọn để bỏ). Lựa chọn được nhớ khi tải lại trang (ảnh tự tải lên/dán thì không — quá lớn để lưu). Thêm ảnh: bỏ file .jpg/.png/.webp vào `assets/images/` rồi chạy `python3 tools/build-backgrounds.py` (cần Pillow) để sinh lại `js/backgrounds.js` — ảnh được nhúng dạng data URI để mở bằng `file://` vẫn dùng được.
+- **Ảnh nền có sẵn:** chọn ở mục Nền → *Ảnh có sẵn* / *GIF có sẵn* (bấm lại ảnh đang chọn để bỏ). Lựa chọn được nhớ khi tải lại trang (ảnh tự tải lên/dán thì không — quá lớn để lưu). Thêm ảnh: bỏ file .jpg/.png/.webp vào `assets/images/` rồi chạy `python3 tools/build-backgrounds.py` (cần Pillow) để sinh lại `js/preset-backgrounds.js` — ảnh được nhúng dạng data URI để mở bằng `file://` vẫn dùng được.
 - **Nền GIF chuyển động:** chuyển sang chế độ *Động (GIF)* rồi chọn file .gif ở *GIF của bạn* (hoặc bỏ .gif vào `assets/gifs/` để thành ảnh có sẵn). GIF chạy khi xem trước và trình chiếu; trong .pptx, GIF là ảnh phủ kín slide (nằm dưới chữ) nên PowerPoint cũng chạy chuyển động khi trình chiếu. Làm tối ảnh nền vẫn áp dụng (lớp đen mờ phía trên GIF).
 - **Ảnh nền từ clipboard:** copy ảnh rồi nhấn Ctrl+V ở bất kỳ đâu trên trang, hoặc bấm *📋 Dán ảnh* (chỉ ở chế độ Tĩnh).
 - **Thanh kéo giữa phần chỉnh sửa và xem trước:** kéo để mở rộng phần chỉnh sửa (từ ~760px trở lên, lời Việt/Anh nằm cạnh nhau và các mục tuỳ chọn chia cột), nhấp đúp để chuyển giữa độ rộng mặc định và ~60% màn hình, hoặc chọn thanh rồi dùng phím ← →. Độ rộng được nhớ khi tải lại trang.
@@ -70,7 +77,6 @@ Các file JS là script thường (không phải ES module) để mở trực ti
 
 ## Ghi chú
 
-- **Bố cục:** hàm `layout` trong `app.js` tính vị trí (theo % chiều cao) của tên đoạn, ô lời và đường kẻ — dùng chung cho xem trước, trình chiếu và .pptx.
-- **Cỡ chữ:** ưu tiên giữ mỗi câu trên 1 dòng, chỉ cho xuống dòng khi chữ sẽ nhỏ hơn 44px. Slide được đo ở kích thước gốc 1280×720 px (hàm `fit` trong `app.js`), rồi hiển thị bằng đơn vị `cqw` nên đúng tỉ lệ ở mọi kích thước. Khi xuất PowerPoint: pt = px × 0.75.
-- **Link lời bài hát:** trình duyệt chặn đọc nội dung từ trang khác (CORS), nên hiện tại phải copy/dán lời. Muốn dán link là tự lấy lời thì cần một backend nhỏ (VD: Node/Express) tải trang về rồi tách lời.
+- **Bố cục:** hàm `computeLayout` trong `slides.js` tính vị trí (theo % chiều cao) của tên đoạn, ô lời và đường kẻ — dùng chung cho xem trước, trình chiếu và .pptx.
+- **Cỡ chữ:** ưu tiên giữ mỗi câu trên 1 dòng, chỉ cho xuống dòng khi chữ sẽ nhỏ hơn 44px. Slide được đo ở kích thước gốc 1280×720 px (hàm `fitFontSize` trong `slides.js`), rồi hiển thị bằng đơn vị `cqw` nên đúng tỉ lệ ở mọi kích thước. Khi xuất PowerPoint: pt = px × 0.75.
 - **Font khi xuất .pptx:** PowerPoint dùng font cài trên máy. Nếu máy chiếu không có font đã chọn thì PowerPoint sẽ thay font khác; chọn Arial cho chắc.

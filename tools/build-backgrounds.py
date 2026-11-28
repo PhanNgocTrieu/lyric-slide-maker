@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tạo js/backgrounds.js từ các ảnh nền có sẵn:
+"""Tạo js/preset-backgrounds.js từ các ảnh nền có sẵn:
     assets/images/  ảnh tĩnh (.jpg, .jpeg, .png, .webp)
     assets/gifs/    ảnh động (.gif) — giữ nguyên file gốc để còn chuyển động;
                     ảnh nhỏ lấy từ khung hình đầu.
@@ -21,7 +21,7 @@ SOURCES = [
     (ASSETS / 'images', ('.jpg', '.jpeg', '.png', '.webp')),
     (ASSETS / 'gifs', ('.gif',)),
 ]
-OUT = ROOT / 'js' / 'backgrounds.js'
+OUT = ROOT / 'js' / 'preset-backgrounds.js'
 MAX_W = 1920          # ảnh lớn hơn sẽ thu nhỏ về 1920px ngang
 THUMB = (192, 108)    # ảnh nhỏ trong danh sách chọn (16:9)
 
@@ -86,6 +86,6 @@ for f in files:
 
 OUT.write_text(
     '/* Tự sinh bởi tools/build-backgrounds.py từ assets/images/ và assets/gifs/ — đừng sửa tay */\n'
-    'const BACKGROUNDS=' + json.dumps(items, ensure_ascii=False, separators=(',', ':')) + ';\n',
+    'const PRESET_BACKGROUNDS=' + json.dumps(items, ensure_ascii=False, separators=(',', ':')) + ';\n',
     encoding='utf-8')
 print(f'→ {OUT.relative_to(ROOT)}: {len(items)} ảnh, {OUT.stat().st_size // 1024} KB')
