@@ -38,12 +38,14 @@ js/parser.js        Tách lời thành đoạn: nhận tên đoạn (ĐK, Lời 
                     bỏ hợp âm, tự lặp điệp khúc, chia đều số dòng mỗi slide
 js/app.js           Tuỳ chọn, tạo nền (canvas), tự co cỡ chữ, xem trước, trình chiếu,
                     lưu bản nháp vào localStorage
+js/i18n.js          Chữ giao diện tiếng Việt / tiếng Anh (I18N, t()) + chế độ sáng / tối
 js/export-pptx.js   Xuất .pptx bằng PptxGenJS (tải từ CDN khi bấm nút)
-js/backgrounds.js   Ảnh nền có sẵn — TỰ SINH từ assets/ bởi tools/build-backgrounds.py
-assets/             Ảnh nền gốc
+js/backgrounds.js   Ảnh nền có sẵn — TỰ SINH từ assets/images/ + assets/gifs/ bởi tools/build-backgrounds.py
+assets/images/      Ảnh nền gốc (.jpg/.png/.webp)
+assets/gifs/        Nền GIF chuyển động (.gif)
 ```
 
-Các file JS là script thường (không phải ES module) để mở trực tiếp bằng `file://` vẫn chạy. Thứ tự nạp trong `index.html`: `backgrounds.js` → `parser.js` → `export-pptx.js` → `app.js`.
+Các file JS là script thường (không phải ES module) để mở trực tiếp bằng `file://` vẫn chạy. Thứ tự nạp trong `index.html`: `i18n.js` → `backgrounds.js` → `parser.js` → `export-pptx.js` → `app.js`.
 
 ## Tính năng
 
@@ -58,9 +60,11 @@ Các file JS là script thường (không phải ES module) để mở trực ti
   - `empty` / `trống` → slide trống (chỉ có nền, không chữ) — khác với “màn đen” cuối bài.
   - Mashup song ngữ: ghi `title` ở cả hai ô lời để tách từng bài → đoạn được ghép trong phạm vi từng bài (Verse 1 của bài 2 ↔ Verse 1 của bài 2).
 - **Cỡ chữ đồng đều** (bật mặc định): mọi slide lời dùng chung một cỡ — slide dài nhất quyết định.
-- **Ảnh nền có sẵn:** chọn ở mục Nền → *Ảnh nền có sẵn* (bấm lại ảnh đang chọn để bỏ). Lựa chọn được nhớ khi tải lại trang (ảnh tự tải lên/dán thì không — quá lớn để lưu). Thêm ảnh: bỏ file .jpg/.png/.webp vào `assets/` rồi chạy `python3 tools/build-backgrounds.py` (cần Pillow) để sinh lại `js/backgrounds.js` — ảnh được nhúng dạng data URI để mở bằng `file://` vẫn dùng được.
-- **Nền GIF chuyển động:** chọn file .gif ở *Ảnh / GIF của bạn* (hoặc bỏ .gif vào `assets/` để thành ảnh có sẵn). GIF chạy khi xem trước và trình chiếu; trong .pptx, GIF là ảnh phủ kín slide (nằm dưới chữ) nên PowerPoint cũng chạy chuyển động khi trình chiếu. Làm tối ảnh nền vẫn áp dụng (lớp đen mờ phía trên GIF).
-- **Ảnh nền từ clipboard:** copy ảnh rồi nhấn Ctrl+V ở bất kỳ đâu trên trang, hoặc bấm *📋 Dán ảnh*.
+- **Giao diện song ngữ & sáng / tối:** nút **VI | EN** và ☀/☾ trên thanh đầu trang. Chỉ đổi chữ của giao diện — lời và tên đoạn trên slide vẫn theo tuỳ chọn *Tên đoạn hiển thị*. Lần đầu mở trang: ngôn ngữ theo trình duyệt, sáng/tối theo hệ điều hành; sau đó được nhớ. Thêm/sửa chữ giao diện: sửa cả 2 bảng `vi` và `en` trong `js/i18n.js`.
+- **Ảnh nền — 2 chế độ:** *Tĩnh* chỉ hiện và chỉ nhận ảnh thường (`assets/images/`, .jpg/.png/.webp); *Động (GIF)* chỉ hiện và chỉ nhận .gif (`assets/gifs/`). Chọn sai loại file thì trang báo và không đổi nền. Mỗi chế độ nhớ ảnh đã chọn riêng, đổi qua lại không mất.
+- **Ảnh nền có sẵn:** chọn ở mục Nền → *Ảnh có sẵn* / *GIF có sẵn* (bấm lại ảnh đang chọn để bỏ). Lựa chọn được nhớ khi tải lại trang (ảnh tự tải lên/dán thì không — quá lớn để lưu). Thêm ảnh: bỏ file .jpg/.png/.webp vào `assets/images/` rồi chạy `python3 tools/build-backgrounds.py` (cần Pillow) để sinh lại `js/backgrounds.js` — ảnh được nhúng dạng data URI để mở bằng `file://` vẫn dùng được.
+- **Nền GIF chuyển động:** chuyển sang chế độ *Động (GIF)* rồi chọn file .gif ở *GIF của bạn* (hoặc bỏ .gif vào `assets/gifs/` để thành ảnh có sẵn). GIF chạy khi xem trước và trình chiếu; trong .pptx, GIF là ảnh phủ kín slide (nằm dưới chữ) nên PowerPoint cũng chạy chuyển động khi trình chiếu. Làm tối ảnh nền vẫn áp dụng (lớp đen mờ phía trên GIF).
+- **Ảnh nền từ clipboard:** copy ảnh rồi nhấn Ctrl+V ở bất kỳ đâu trên trang, hoặc bấm *📋 Dán ảnh* (chỉ ở chế độ Tĩnh).
 - **Thanh kéo giữa phần chỉnh sửa và xem trước:** kéo để mở rộng phần chỉnh sửa (từ ~760px trở lên, lời Việt/Anh nằm cạnh nhau và các mục tuỳ chọn chia cột), nhấp đúp để chuyển giữa độ rộng mặc định và ~60% màn hình, hoặc chọn thanh rồi dùng phím ← →. Độ rộng được nhớ khi tải lại trang.
 - **Xuất .pptx:** tên đoạn là ô chữ riêng có màu; file được chia thành các *Section* của PowerPoint theo đoạn (Verse 1, Chorus, Chorus (2)…).
 

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Tạo js/backgrounds.js từ các ảnh trong assets/ (jpg, jpeg, png, webp, gif).
-
-GIF được giữ nguyên file gốc (để còn chuyển động); ảnh nhỏ lấy từ khung hình đầu.
+"""Tạo js/backgrounds.js từ các ảnh nền có sẵn:
+    assets/images/  ảnh tĩnh (.jpg, .jpeg, .png, .webp)
+    assets/gifs/    ảnh động (.gif) — giữ nguyên file gốc để còn chuyển động;
+                    ảnh nhỏ lấy từ khung hình đầu.
 
 Ảnh được nhúng dạng data URI để mở index.html bằng file:// vẫn dùng được
 (trình duyệt không cho canvas xuất ảnh vẽ từ file:// nếu nạp bằng đường dẫn).
 
-Chạy lại mỗi khi thêm/xoá ảnh trong assets/:
+Chạy lại mỗi khi thêm/xoá ảnh trong assets/images/ hoặc assets/gifs/:
     python3 tools/build-backgrounds.py
 """
 import base64, io, json, re
@@ -14,7 +15,12 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / 'assets'
+ASSETS = ROOT / 'assets'
+# (thư mục, đuôi file được nhận)
+SOURCES = [
+    (ASSETS / 'images', ('.jpg', '.jpeg', '.png', '.webp')),
+    (ASSETS / 'gifs', ('.gif',)),
+]
 OUT = ROOT / 'js' / 'backgrounds.js'
 MAX_W = 1920          # ảnh lớn hơn sẽ thu nhỏ về 1920px ngang
 THUMB = (192, 108)    # ảnh nhỏ trong danh sách chọn (16:9)
@@ -41,16 +47,31 @@ def nice_name(stem):
     return s[:1].upper() + s[1:]
 
 
-items = []
-for f in sorted(SRC.iterdir(), key=lambda p: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', p.name)]):
-    if f.suffix.lower() not in ('.jpg', '.jpeg', '.png', '.webp', '.gif'):
+def natural_key(p):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', p.name)]
+
+
+files = []
+for folder, exts in SOURCES:
+    if not folder.is_dir():
+        print(f'  (bỏ qua: không có {folder.relative_to(ROOT)}/)')
         continue
+    for f in sorted(folder.iterdir(), key=natural_key):
+        if not f.is_file():
+            continue
+        if f.suffix.lower() in exts:
+            files.append(f)
+        elif not f.name.startswith('.'):
+            print(f'  (bỏ qua {f.relative_to(ROOT)}: đuôi không hợp lệ cho {folder.name}/)')
+
+items = []
+for f in files:
     with Image.open(f) as im:
         im.load()
         if f.suffix.lower() == '.gif':
             src = 'data:image/gif;base64,' + base64.b64encode(f.read_bytes()).decode()
             items.append({'id': f.stem, 'name': nice_name(f.stem), 'thumb': data_uri(cover(im.convert('RGB'), THUMB), 80), 'src': src})
-            print(f'  {f.name}: {im.width}×{im.height}, {getattr(im, "n_frames", 1)} khung hình (GIF)')
+            print(f'  {f.relative_to(ASSETS)}: {im.width}×{im.height}, {getattr(im, "n_frames", 1)} khung hình (GIF)')
             continue
         full = im
         if im.width > MAX_W:
@@ -61,10 +82,10 @@ for f in sorted(SRC.iterdir(), key=lambda p: [int(t) if t.isdigit() else t for t
             'thumb': data_uri(cover(im, THUMB), 80),
             'src': data_uri(full, 90),
         })
-        print(f'  {f.name}: {im.width}×{im.height}')
+        print(f'  {f.relative_to(ASSETS)}: {im.width}×{im.height}')
 
 OUT.write_text(
-    '/* Tự sinh bởi tools/build-backgrounds.py từ thư mục assets/ — đừng sửa tay */\n'
+    '/* Tự sinh bởi tools/build-backgrounds.py từ assets/images/ và assets/gifs/ — đừng sửa tay */\n'
     'const BACKGROUNDS=' + json.dumps(items, ensure_ascii=False, separators=(',', ':')) + ';\n',
     encoding='utf-8')
 print(f'→ {OUT.relative_to(ROOT)}: {len(items)} ảnh, {OUT.stat().st_size // 1024} KB')

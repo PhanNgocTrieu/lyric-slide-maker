@@ -4,16 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tạo slide lời bài hát</title>
+<script>/* Đặt chế độ sáng / tối trước khi vẽ trang để không bị nháy màu */
+(function(){var v;try{v=localStorage.getItem('lyricSlides.theme');}catch(e){}
+if(v!=='light'&&v!=='dark') v=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
+document.documentElement.dataset.theme=v;})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Montserrat:wght@500;700;800&family=Noto+Serif:wght@500;700&family=Roboto+Condensed:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header>
-  <div class="brand"><div class="logo">♪</div><h1>Slide lời bài hát</h1></div>
+  <div class="brand"><div class="logo">♪</div><h1 data-i18n="appName">Slide lời bài hát</h1></div>
   <div class="hbtns">
-    <button class="btn" id="btnPptx" title="Tải về file PowerPoint">⬇ <span class="lbl-long">Tải PowerPoint</span><span class="lbl-short">.pptx</span></button>
-    <button class="btn pri" id="btnPresent">▶ Trình chiếu</button>
+    <div class="seg sm" id="uiLang" role="group" data-i18n-title="langTip" data-i18n-aria="langTip" title="Ngôn ngữ giao diện">
+      <button type="button" data-lang="vi">VI</button><button type="button" data-lang="en">EN</button>
+    </div>
+    <button class="btn icon" id="uiTheme" type="button">☀</button>
+    <button class="btn" id="btnPptx" data-i18n-title="pptxTip" title="Tải về file PowerPoint">⬇ <span class="lbl-long" data-i18n="pptxLong">Tải PowerPoint</span><span class="lbl-short">.pptx</span></button>
+    <button class="btn pri" id="btnPresent">▶ <span data-i18n="present">Trình chiếu</span></button>
   </div>
 </header>
 
@@ -21,65 +29,65 @@
   <aside>
   <div class="side">
     <div class="sec">
-      <h2>Bài hát</h2>
+      <h2 data-i18n="secSong">Bài hát</h2>
       <div class="row">
-        <div><label class="f" for="title">Tên bài hát</label><textarea id="title" class="tl" rows="1" placeholder="VD: Ân điển lạ lùng"></textarea></div>
-        <div><label class="f" for="titleEn">Tên tiếng Anh</label><textarea id="titleEn" class="tl" rows="1" placeholder="VD: Amazing Grace"></textarea></div>
+        <div><label class="f" for="title" data-i18n="lblTitle">Tên bài hát</label><textarea id="title" class="tl" rows="1" data-i18n-ph="phTitle" placeholder="VD: Ân điển lạ lùng"></textarea></div>
+        <div><label class="f" for="titleEn" data-i18n="lblTitleEn">Tên tiếng Anh</label><textarea id="titleEn" class="tl" rows="1" data-i18n-ph="phTitleEn" placeholder="VD: Amazing Grace"></textarea></div>
       </div>
       <div class="row">
-        <p class="hint" style="flex-basis:100%">Nhấn <b>Enter</b> để xuống dòng — VD: mashup 2 bài thì ghi mỗi tên bài 1 dòng.</p>
+        <p class="hint" style="flex-basis:100%" data-i18n-html="hintTitle">Nhấn <b>Enter</b> để xuống dòng — VD: mashup 2 bài thì ghi mỗi tên bài 1 dòng.</p>
       </div>
       <div class="row">
-        <div><label class="f" for="artist">Tác giả / ca sĩ</label><input type="text" id="artist" placeholder="Không bắt buộc"></div>
+        <div><label class="f" for="artist" data-i18n="lblArtist">Tác giả / ca sĩ</label><input type="text" id="artist" data-i18n-ph="phArtist" placeholder="Không bắt buộc"></div>
       </div>
-      <label class="f" for="link">Link lời bài hát</label>
+      <label class="f" for="link" data-i18n="lblLink">Link lời bài hát</label>
       <div class="linkrow">
         <input type="url" id="link" placeholder="https://…">
-        <a class="btn" id="openLink" href="#" target="_blank" rel="noopener">Mở ↗</a>
+        <a class="btn" id="openLink" href="#" target="_blank" rel="noopener" data-i18n="openLink">Mở ↗</a>
       </div>
-      <p class="hint">Trình duyệt không cho trang này tự đọc nội dung từ trang web khác, nên hãy <b>mở link → copy lời → dán vào ô bên dưới</b>.</p>
+      <p class="hint" data-i18n-html="hintLink">Trình duyệt không cho trang này tự đọc nội dung từ trang web khác, nên hãy <b>mở link → copy lời → dán vào ô bên dưới</b>.</p>
       <div class="lyr-cols"><div>
-      <label class="f" for="lyrics">Lời bài hát</label>
-      <textarea id="lyrics" spellcheck="false" placeholder="Dán lời bài hát vào đây…&#10;&#10;Mỗi đoạn cách nhau 1 dòng trống.&#10;Dòng như “ĐK:”, “Lời 1”, “[Chorus]” sẽ được nhận ra là tên đoạn."></textarea>
-      <p class="hint"><b>Dòng trống</b> = sang đoạn mới. Ghi lại “ĐK” một mình ở chỗ cần hát lại điệp khúc, trang sẽ tự chèn lại lời điệp khúc.<br>Dòng <b>title</b> = chèn slide tựa đề (<b>title: Tên Việt | Tên Anh</b> để ghi tựa riêng, VD bài thứ 2 trong mashup) · dòng <b>empty</b> = chèn slide trống. <a href="#" id="loadEx" style="color:var(--acc)">Xem ví dụ</a></p>
+      <label class="f" for="lyrics" data-i18n="lblLyrics">Lời bài hát</label>
+      <textarea id="lyrics" spellcheck="false" data-i18n-ph="phLyrics" placeholder="Dán lời bài hát vào đây…&#10;&#10;Mỗi đoạn cách nhau 1 dòng trống.&#10;Dòng như “ĐK:”, “Lời 1”, “[Chorus]” sẽ được nhận ra là tên đoạn."></textarea>
+      <p class="hint"><span data-i18n-html="hintLyrics"><b>Dòng trống</b> = sang đoạn mới. Ghi lại “ĐK” một mình ở chỗ cần hát lại điệp khúc, trang sẽ tự chèn lại lời điệp khúc.<br>Dòng <b>title</b> = chèn slide tựa đề (<b>title: Tên Việt | Tên Anh</b> để ghi tựa riêng, VD bài thứ 2 trong mashup) · dòng <b>empty</b> = chèn slide trống.</span> <a href="#" id="loadEx" class="lnk" data-i18n="example">Xem ví dụ</a></p>
       </div><div>
-      <label class="f" for="lyricsEn">Lời tiếng Anh <span style="color:var(--mut);font-weight:500">(song ngữ, không bắt buộc)</span></label>
-      <textarea id="lyricsEn" class="short" spellcheck="false" placeholder="Dán lời tiếng Anh vào đây để làm slide song ngữ…&#10;&#10;Ghi tên đoạn (Verse 1, Chorus…) để tự ghép với Lời 1, ĐK… bên tiếng Việt."></textarea>
+      <label class="f" for="lyricsEn"><span data-i18n="lblLyricsEn">Lời tiếng Anh</span> <span class="opt" data-i18n="optBi">(song ngữ, không bắt buộc)</span></label>
+      <textarea id="lyricsEn" class="short" spellcheck="false" data-i18n-ph="phLyricsEn" placeholder="Dán lời tiếng Anh vào đây để làm slide song ngữ…&#10;&#10;Ghi tên đoạn (Verse 1, Chorus…) để tự ghép với Lời 1, ĐK… bên tiếng Việt."></textarea>
       <p class="hint" id="biHint">Lời tiếng Việt ở nửa trên, tiếng Anh ở nửa dưới, có đường kẻ ngăn ở giữa. Để trống thì slide chỉ có một ngôn ngữ.</p>
       </div></div>
     </div>
 
     <div class="sec">
-      <h2>Chia slide</h2>
-      <label class="f" for="per">Số dòng mỗi slide</label>
+      <h2 data-i18n="secSplit">Chia slide</h2>
+      <label class="f" for="per" data-i18n="lblPer">Số dòng mỗi slide</label>
       <select id="per">
-        <option value="1">1 dòng</option>
-        <option value="2" selected>2 dòng</option>
-        <option value="3">3 dòng</option>
-        <option value="4">4 dòng</option>
-        <option value="6">6 dòng</option>
-        <option value="0">Cả đoạn trên 1 slide</option>
+        <option value="1" data-i18n="per1">1 dòng</option>
+        <option value="2" selected data-i18n="per2">2 dòng</option>
+        <option value="3" data-i18n="per3">3 dòng</option>
+        <option value="4" data-i18n="per4">4 dòng</option>
+        <option value="6" data-i18n="per6">6 dòng</option>
+        <option value="0" data-i18n="perAll">Cả đoạn trên 1 slide</option>
       </select>
       <div class="checks">
-        <label class="chk"><input type="checkbox" id="repeat" checked> Tự lặp điệp khúc</label>
-        <label class="chk"><input type="checkbox" id="chords" checked> Bỏ hợp âm</label>
-        <label class="chk"><input type="checkbox" id="titleSlide" checked> Slide tựa đề</label>
-        <label class="chk"><input type="checkbox" id="endBlank" checked> Slide đen cuối</label>
-        <label class="chk"><input type="checkbox" id="showLabel" checked> Hiện tên đoạn</label>
-        <label class="chk"><input type="checkbox" id="colorLyrics"> Tô màu lời theo đoạn</label>
+        <label class="chk"><input type="checkbox" id="repeat" checked> <span data-i18n="chkRepeat">Tự lặp điệp khúc</span></label>
+        <label class="chk"><input type="checkbox" id="chords" checked> <span data-i18n="chkChords">Bỏ hợp âm</span></label>
+        <label class="chk"><input type="checkbox" id="titleSlide" checked> <span data-i18n="chkTitleSlide">Slide tựa đề</span></label>
+        <label class="chk"><input type="checkbox" id="endBlank" checked> <span data-i18n="chkEndBlank">Slide đen cuối</span></label>
+        <label class="chk"><input type="checkbox" id="showLabel" checked> <span data-i18n="chkShowLabel">Hiện tên đoạn</span></label>
+        <label class="chk"><input type="checkbox" id="colorLyrics"> <span data-i18n="chkColorLyrics">Tô màu lời theo đoạn</span></label>
       </div>
-      <label class="f" for="labLang">Tên đoạn hiển thị</label>
+      <label class="f" for="labLang" data-i18n="lblLabLang">Tên đoạn hiển thị</label>
       <select id="labLang">
-        <option value="en" selected>Tiếng Anh (Verse, Chorus, Bridge…)</option>
-        <option value="vi">Tiếng Việt (Lời, Điệp khúc, Cầu nối…)</option>
-        <option value="both">Cả hai (Lời 1 · Verse 1)</option>
+        <option value="en" selected data-i18n="labEn">Tiếng Anh (Verse, Chorus, Bridge…)</option>
+        <option value="vi" data-i18n="labVi">Tiếng Việt (Lời, Điệp khúc, Cầu nối…)</option>
+        <option value="both" data-i18n="labBoth">Cả hai (Lời 1 · Verse 1)</option>
       </select>
     </div>
 
     <div class="sec">
-      <h2>Chữ</h2>
+      <h2 data-i18n="secText">Chữ</h2>
       <div class="row">
-        <div><label class="f" for="font">Font</label>
+        <div><label class="f" for="font" data-i18n="lblFont">Font</label>
           <select id="font">
             <option value="Be Vietnam Pro">Be Vietnam Pro</option>
             <option value="Montserrat">Montserrat</option>
@@ -87,55 +95,63 @@
             <option value="Noto Serif">Noto Serif</option>
             <option value="Arial">Arial</option>
           </select></div>
-        <div><label class="f" for="pos">Vị trí</label>
+        <div><label class="f" for="pos" data-i18n="lblPos">Vị trí</label>
           <select id="pos">
-            <option value="center">Giữa màn hình</option>
-            <option value="bottom">Phía dưới (livestream)</option>
+            <option value="center" data-i18n="posCenter">Giữa màn hình</option>
+            <option value="bottom" data-i18n="posBottom">Phía dưới (livestream)</option>
           </select></div>
       </div>
-      <label class="f" for="scale">Cỡ chữ tối đa <span id="scaleVal" style="color:var(--mut);font-weight:500"></span></label>
+      <label class="f" for="scale"><span data-i18n="lblScale">Cỡ chữ tối đa</span> <span id="scaleVal" class="opt"></span></label>
       <input type="range" id="scale" min="50" max="140" value="100">
       <div class="checks">
-        <label class="chk"><input type="checkbox" id="bold" checked> Chữ đậm</label>
-        <label class="chk"><input type="checkbox" id="upper"> VIẾT HOA</label>
-        <label class="chk"><input type="checkbox" id="shadow" checked> Đổ bóng chữ</label>
-        <label class="chk" title="Mọi slide lời dùng chung 1 cỡ chữ (theo slide dài nhất)"><input type="checkbox" id="sameSize" checked> Cỡ chữ đồng đều</label>
+        <label class="chk"><input type="checkbox" id="bold" checked> <span data-i18n="chkBold">Chữ đậm</span></label>
+        <label class="chk"><input type="checkbox" id="upper"> <span data-i18n="chkUpper">VIẾT HOA</span></label>
+        <label class="chk"><input type="checkbox" id="shadow" checked> <span data-i18n="chkShadow">Đổ bóng chữ</span></label>
+        <label class="chk" data-i18n-title="tipSameSize" title="Mọi slide lời dùng chung 1 cỡ chữ (theo slide dài nhất)"><input type="checkbox" id="sameSize" checked> <span data-i18n="chkSameSize">Cỡ chữ đồng đều</span></label>
       </div>
     </div>
 
     <div class="sec">
-      <h2>Nền</h2>
+      <h2 data-i18n="secBg">Nền</h2>
       <div class="themes" id="themes">
-        <button class="theme" data-bg="#000000" data-bg2="#000000" data-fg="#ffffff" data-fgen="#ffe08a" data-grad="0" style="background:#000;color:#fff" title="Đen">Aa</button>
-        <button class="theme" data-bg="#0a1a36" data-bg2="#1f477e" data-fg="#ffffff" data-fgen="#ffe08a" data-grad="1" style="background:linear-gradient(135deg,#0a1a36,#1f477e);color:#fff" title="Xanh đêm">Aa</button>
-        <button class="theme" data-bg="#0e2a22" data-bg2="#246050" data-fg="#f2fff9" data-fgen="#ffe9a8" data-grad="1" style="background:linear-gradient(135deg,#0e2a22,#246050);color:#f2fff9" title="Xanh lá">Aa</button>
-        <button class="theme" data-bg="#2a160e" data-bg2="#6b3b22" data-fg="#fff2dc" data-fgen="#ffc98a" data-grad="1" style="background:linear-gradient(135deg,#2a160e,#6b3b22);color:#fff2dc" title="Ấm">Aa</button>
-        <button class="theme" data-bg="#2a0f2e" data-bg2="#5b2a6e" data-fg="#ffffff" data-fgen="#ffd6f2" data-grad="1" style="background:linear-gradient(135deg,#2a0f2e,#5b2a6e);color:#fff" title="Tím">Aa</button>
-        <button class="theme" data-bg="#ffffff" data-bg2="#ffffff" data-fg="#111111" data-fgen="#1f5faf" data-grad="0" style="background:#fff;color:#111" title="Trắng">Aa</button>
+        <button class="theme" data-bg="#000000" data-bg2="#000000" data-fg="#ffffff" data-fgen="#ffe08a" data-grad="0" style="background:#000;color:#fff" data-i18n-title="thBlack" title="Đen">Aa</button>
+        <button class="theme" data-bg="#0a1a36" data-bg2="#1f477e" data-fg="#ffffff" data-fgen="#ffe08a" data-grad="1" style="background:linear-gradient(135deg,#0a1a36,#1f477e);color:#fff" data-i18n-title="thNavy" title="Xanh đêm">Aa</button>
+        <button class="theme" data-bg="#0e2a22" data-bg2="#246050" data-fg="#f2fff9" data-fgen="#ffe9a8" data-grad="1" style="background:linear-gradient(135deg,#0e2a22,#246050);color:#f2fff9" data-i18n-title="thGreen" title="Xanh lá">Aa</button>
+        <button class="theme" data-bg="#2a160e" data-bg2="#6b3b22" data-fg="#fff2dc" data-fgen="#ffc98a" data-grad="1" style="background:linear-gradient(135deg,#2a160e,#6b3b22);color:#fff2dc" data-i18n-title="thWarm" title="Ấm">Aa</button>
+        <button class="theme" data-bg="#2a0f2e" data-bg2="#5b2a6e" data-fg="#ffffff" data-fgen="#ffd6f2" data-grad="1" style="background:linear-gradient(135deg,#2a0f2e,#5b2a6e);color:#fff" data-i18n-title="thPurple" title="Tím">Aa</button>
+        <button class="theme" data-bg="#ffffff" data-bg2="#ffffff" data-fg="#111111" data-fgen="#1f5faf" data-grad="0" style="background:#fff;color:#111" data-i18n-title="thWhite" title="Trắng">Aa</button>
       </div>
       <div class="colors">
-        <label>Màu nền<input type="color" id="bgc" value="#0a1a36"></label>
-        <label>Màu nền 2<input type="color" id="bg2" value="#1f477e"></label>
-        <label>Màu chữ<input type="color" id="fgc" value="#ffffff"></label>
-        <label title="Màu lời tiếng Anh trên slide song ngữ">Chữ tiếng Anh<input type="color" id="fgEn" value="#ffe08a"></label>
+        <label><span data-i18n="colBg">Màu nền</span><input type="color" id="bgc" value="#0a1a36"></label>
+        <label><span data-i18n="colBg2">Màu nền 2</span><input type="color" id="bg2" value="#1f477e"></label>
+        <label><span data-i18n="colFg">Màu chữ</span><input type="color" id="fgc" value="#ffffff"></label>
+        <label data-i18n-title="tipFgEn" title="Màu lời tiếng Anh trên slide song ngữ"><span data-i18n="colFgEn">Chữ tiếng Anh</span><input type="color" id="fgEn" value="#ffe08a"></label>
       </div>
-      <div class="checks"><label class="chk"><input type="checkbox" id="grad" checked> Nền chuyển màu</label></div>
-      <label class="f">Ảnh nền có sẵn</label>
-      <div class="presets" id="presets"></div>
-      <label class="f">Ảnh / GIF của bạn</label>
-      <div class="file"><input type="file" id="bgFile" accept="image/*,.gif"><button class="btn" id="pasteImg" style="padding:6px 10px" title="Dán ảnh đang copy trong clipboard">📋 Dán ảnh</button><button class="btn" id="clearImg" style="padding:6px 10px">Bỏ ảnh</button></div>
-      <p class="hint">Hoặc copy một ảnh (từ web, ảnh chụp màn hình…) rồi nhấn <b>Ctrl+V</b> ở bất kỳ đâu trên trang. File <b>.gif</b> sẽ chuyển động khi xem trước, trình chiếu và trong PowerPoint.</p>
-      <label class="f" for="dim">Làm tối ảnh nền <span id="dimVal" style="color:var(--mut);font-weight:500"></span></label>
+      <div class="checks"><label class="chk"><input type="checkbox" id="grad" checked> <span data-i18n="chkGrad">Nền chuyển màu</span></label></div>
+
+      <label class="f" data-i18n="lblBgImg">Ảnh nền</label>
+      <div class="seg" id="bgMode" role="group">
+        <button type="button" data-mode="static" data-i18n-title="tipStatic" title="Ảnh tĩnh: .jpg, .png, .webp">🖼 <span data-i18n="modeStatic">Tĩnh</span></button>
+        <button type="button" data-mode="dynamic" data-i18n-title="tipDynamic" title="Ảnh động: .gif">✨ <span data-i18n="modeDynamic">Động (GIF)</span></button>
+      </div>
+      <div id="presetsWrap">
+        <label class="f" id="presetsLbl">Ảnh có sẵn</label>
+        <div class="presets" id="presets"></div>
+      </div>
+      <label class="f" id="upLbl" for="bgFile">Ảnh của bạn</label>
+      <div class="file"><input type="file" id="bgFile" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><button class="btn" id="pasteImg" style="padding:6px 10px" data-i18n-title="tipPaste" title="Dán ảnh đang copy trong clipboard">📋 <span data-i18n="pasteImg">Dán ảnh</span></button><button class="btn" id="clearImg" style="padding:6px 10px" data-i18n="clearImg">Bỏ ảnh</button></div>
+      <p class="hint" id="upHint"></p>
+      <label class="f" for="dim"><span data-i18n="lblDim">Làm tối ảnh nền</span> <span id="dimVal" class="opt"></span></label>
       <input type="range" id="dim" min="0" max="85" value="45">
     </div>
   </div>
   </aside>
-  <div class="split" id="split" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng phần chỉnh sửa" tabindex="0" title="Kéo để đổi độ rộng · nhấp đúp để đặt lại"></div>
+  <div class="split" id="split" role="separator" aria-orientation="vertical" data-i18n-aria="splitAria" aria-label="Kéo để đổi độ rộng phần chỉnh sửa" tabindex="0" data-i18n-title="splitTip" title="Kéo để đổi độ rộng · nhấp đúp để đặt lại"></div>
 
   <main>
-    <div class="mainbar"><h2>Xem trước</h2><span class="count" id="count"></span></div>
+    <div class="mainbar"><h2 data-i18n="preview">Xem trước</h2><span class="count" id="count"></span></div>
     <div id="grid" class="grid"></div>
-    <div id="empty" class="empty" hidden><b>Chưa có slide nào</b>Dán lời bài hát vào ô bên trái, slide sẽ hiện ở đây.</div>
+    <div id="empty" class="empty" hidden><b data-i18n="emptyB">Chưa có slide nào</b><span data-i18n="emptyP">Dán lời bài hát vào ô bên trái, slide sẽ hiện ở đây.</span></div>
   </main>
 </div>
 
@@ -144,12 +160,13 @@
 <div id="ov" hidden>
   <div id="stage"></div>
   <div id="blackout"></div>
-  <div class="hud tl"><button id="pPrev">◀</button><span class="ctr" id="pCtr">1 / 1</span><button id="pNext">▶</button><button id="pBlack">Màn đen</button><span class="keys">← → / Space · B màn đen · Esc thoát</span></div>
-  <div class="hud tr"><button id="pClose">✕ Thoát</button></div>
+  <div class="hud tl"><button id="pPrev">◀</button><span class="ctr" id="pCtr">1 / 1</span><button id="pNext">▶</button><button id="pBlack" data-i18n="pBlack">Màn đen</button><span class="keys" data-i18n="keys">← → / Space · B màn đen · Esc thoát</span></div>
+  <div class="hud tr"><button id="pClose" data-i18n="pClose">✕ Thoát</button></div>
 </div>
 <div id="toast"></div>
 <style id="bgRules"></style>
 
+<script src="js/i18n.js"></script>
 <script src="js/backgrounds.js"></script>
 <script src="js/parser.js"></script>
 <script src="js/export-pptx.js"></script>

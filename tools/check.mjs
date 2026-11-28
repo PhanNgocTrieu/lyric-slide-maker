@@ -7,7 +7,8 @@
 //       npm run check -- file.txt (dùng lời trong file)
 //       npm run check -- --lang=vi --per=4 --pos=bottom
 //       npm run check -- vi.txt --en=en.txt   (song ngữ)
-//       npm run check -- --bg=nen.gif         (ảnh/GIF làm nền chung)
+//       npm run check -- --bg=nen.gif         (ảnh/GIF làm nền chung; .gif tự chuyển sang chế độ Động)
+//       npm run check -- --ui=en --theme=light (ngôn ngữ giao diện, chế độ sáng/tối)
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -31,6 +32,10 @@ page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`console.${m.type()}: ${m.text()}`); });
 page.on('requestfailed', (r) => errors.push(`requestfailed: ${r.url()} (${r.failure()?.errorText})`));
 
+if (flag('ui') || flag('theme')) await ctx.addInitScript(([ui, th]) => {
+  if (ui) localStorage.setItem('lyricSlides.lang', ui);
+  if (th) localStorage.setItem('lyricSlides.theme', th);
+}, [flag('ui'), flag('theme')]);
 await page.goto(pathToFileURL(path.join(root, 'index.html')).href);
 await page.waitForLoadState('networkidle').catch(() => {});
 
@@ -50,7 +55,9 @@ if (flag('en')) await setVal('lyricsEn', readFileSync(flag('en'), 'utf8'));
 await page.waitForTimeout(800); // debounce + fit
 
 // Ảnh / GIF làm nền (--bg=file)
-if (flag('bg')) { await page.setInputFiles('#bgFile', flag('bg')); await page.waitForTimeout(800); }
+if (flag('bg')) {
+  await page.click(`#bgMode [data-mode=${/\.gif$/i.test(flag('bg')) ? 'dynamic' : 'static'}]`);
+  await page.setInputFiles('#bgFile', flag('bg')); await page.waitForTimeout(800); }
 
 // Danh sách slide
 const slides = await page.evaluate(() => state.slides.map((s) => ({ type: s.type, label: s.label || '', rep: !!s.rep, lines: s.lines || [], en: s.en || [], fs: s.fs, bg: s.bg && s.bg.gif ? 'GIF' : '' })));

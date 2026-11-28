@@ -5,11 +5,11 @@ async function loadPptx(){
   for(const src of['https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js','https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js']){
     try{await loadScript(src);if(window.PptxGenJS) return;}catch(e){}
   }
-  throw new Error('Không tải được thư viện PowerPoint');
+  throw new Error(t('pptxLib'));
 }
 async function exportPptx(){
   const o=opts(),slides=state.slides;
-  if(!slides.length){toast('Chưa có slide nào');return;}
+  if(!slides.length){toast(t('noSlides'));return;}
   const b=$('btnPptx');b.disabled=true;
   try{
     await loadPptx();
@@ -63,11 +63,11 @@ async function exportPptx(){
     const blob=await p.write({outputType:'blob'});
     const name=((titleOneLine(o.title)||'loi-bai-hat').replace(/[\\/:*?"<>|]+/g,'').trim()||'loi-bai-hat')+'.pptx';
     if(dl){
-      try{await dl.save({filename:name,data:blob});toast('Đã tải '+name);}
-      catch(e){if(e&&e.code!=='declined') toast('Không tải được: '+(e.message||e.code));}
+      try{await dl.save({filename:name,data:blob});toast(t('downloaded',{x:name}));}
+      catch(e){if(e&&e.code!=='declined') toast(t('dlFail',{x:e.message||e.code}));}
     }else{
       const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
     }
-  }catch(e){toast(e.message||'Có lỗi khi tạo file');}
+  }catch(e){toast(e.message||t('pptxErr'));}
   finally{b.disabled=false;}
 }
