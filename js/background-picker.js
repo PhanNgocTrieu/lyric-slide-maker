@@ -94,6 +94,7 @@ function updateImageModeUi() {
   $('upHint').innerHTML = t(dynamic ? 'hintUpDynamic' : 'hintUpStatic');
   $('bgFile').accept = ACCEPTED_FILES[state.imageMode];
   $('pasteImg').hidden = dynamic; // clipboard hầu như không giữ được GIF động hay video
+  $('pptVideoWrap').hidden = !dynamic; // tuỳ chọn nhúng video vào .pptx
 
   highlightSelectedPreset();
 }

@@ -22,16 +22,35 @@ const state = {
 
 /* ---------- Tuỳ chọn ---------- */
 
+/** Chế độ "Cố định (px)": số dòng tối đa mỗi slide (3 khi song ngữ, 4 khi 1 ngôn ngữ). */
+const isBilingualInput = () => $('lyricsEn').value.trim() !== '';
+const fixedMaxLines = () => (isBilingualInput() ? FIXED_MAX_LINES.bilingual : FIXED_MAX_LINES.single);
+const FONT_PX_RANGE = { min: 24, max: 140, fallback: 72 };
+
+function readFontPx() {
+  const px = Math.round(+$('fontPx').value);
+  if (!Number.isFinite(px) || px <= 0) return FONT_PX_RANGE.fallback;
+  return Math.max(FONT_PX_RANGE.min, Math.min(FONT_PX_RANGE.max, px));
+}
+
+function readLinesPerSlide(sizeMode) {
+  const per = +$('per').value; // 0 = cả đoạn
+  if (sizeMode !== 'fixed') return per;
+  const cap = fixedMaxLines();
+  return per === 0 || per > cap ? cap : per;
+}
+
 function readOptions() {
   const value = (id) => $(id).value;
   const checked = (id) => $(id).checked;
+  const sizeMode = value('sizeMode') === 'fixed' ? 'fixed' : 'auto';
   return {
     // Bài hát
     title: cleanTitle(value('title')),
     titleEn: cleanTitle(value('titleEn')),
     artist: value('artist').trim(),
     // Chia slide
-    linesPerSlide: +value('per'),
+    linesPerSlide: readLinesPerSlide(sizeMode),
     repeat: checked('repeat'),
     chords: checked('chords'),
     titleSlide: checked('titleSlide'),
@@ -42,7 +61,10 @@ function readOptions() {
     // Chữ
     fontName: value('font'),
     position: value('pos'),
+    sizeMode,
+    fontPx: readFontPx(),
     scale: +value('scale'),
+    wrap: value('wrap'),
     bold: checked('bold'),
     upper: checked('upper'),
     shadow: checked('shadow'),
@@ -54,6 +76,7 @@ function readOptions() {
     bgColor2: value('bg2'),
     gradient: checked('grad'),
     dim: +value('dim'),
+    pptVideo: checked('pptVideo'),
   };
 }
 
@@ -66,6 +89,7 @@ function applyCssVariables(options) {
   root.setProperty('--tt', options.upper ? 'uppercase' : 'none');
   root.setProperty('--shadow', options.shadow ? '0 .25cqw 1.2cqw rgba(0,0,0,.65)' : 'none');
   $('scaleVal').textContent = options.scale + '%';
+  $('fontPxVal').textContent = t('fontPxVal', { px: options.fontPx, pt: Math.max(8, Math.round(options.fontPx * 0.75)) });
   $('dimVal').textContent = options.dim + '%';
 }
 
@@ -75,6 +99,7 @@ let renderToken = 0;
 
 async function render() {
   const token = ++renderToken;
+  syncSizeModeUi();
   const options = readOptions();
   applyCssVariables(options);
 
@@ -101,6 +126,7 @@ async function render() {
   sizeSlides(slides, options);
   state.slides = slides;
   renderThumbnails(slides, options);
+  renderFitWarnings(slides, options);
   saveDraft();
 }
 
@@ -132,12 +158,101 @@ function renderThumbnails(slides, options) {
       thumb.style.setProperty('--sct', '#141414'); // chữ nhãn
     }
     thumb.innerHTML = `<span class="num">${index + 1}</span>` + thumbnailTag(slide);
+    if (slide.fit === 'warn' || slide.fit === 'over') {
+      thumb.classList.add('fit-' + slide.fit);
+      thumb.insertAdjacentHTML('beforeend', `<span class="fitbadge">${slide.fit === 'over' ? '⛔' : '⚠'} ${Math.round(slide.fill * 100)}%</span>`);
+    }
     thumb.appendChild(createSlideElement(slide, options));
     thumb.onclick = () => openPresenter(index);
     grid.appendChild(thumb);
   });
   $('empty').hidden = slides.length > 0;
   $('count').textContent = slides.length ? t('count', { n: slides.length }) : '';
+}
+
+/* ---------- Chế độ cỡ chữ: Tự động / Cố định (px) ---------- */
+
+/** Đồng bộ tab bar, panel, ô "Số dòng mỗi slide" với chế độ cỡ chữ đang chọn. */
+function syncSizeModeUi() {
+  const fixed = $('sizeMode').value === 'fixed';
+  document.querySelectorAll('#sizeModeTabs button').forEach((button) => {
+    const active = (button.dataset.mode === 'fixed') === fixed;
+    button.classList.toggle('on', active);
+    button.setAttribute('aria-selected', active);
+  });
+  $('sizeAutoPanel').hidden = fixed;
+  $('sizeFixedPanel').hidden = !fixed;
+  $('sameSizeWrap').hidden = fixed; // cỡ cố định thì mọi slide vốn đã cùng cỡ
+  if (document.activeElement !== $('fontPxRange')) $('fontPxRange').value = readFontPx();
+
+  // Cố định: tối đa 3 dòng (song ngữ) / 4 dòng (1 ngôn ngữ) mỗi slide
+  const cap = fixedMaxLines();
+  for (const option of $('per').options) {
+    const lines = +option.value;
+    option.disabled = fixed && (lines === 0 || lines > cap);
+  }
+  // (không đổi giá trị đã chọn: về lại chế độ Tự động vẫn giữ lựa chọn cũ; readLinesPerSlide tự giới hạn)
+  $('fixedHint').textContent = t('fixedHint', {
+    n: cap,
+    mode: t(isBilingualInput() ? 'fixedModeBi' : 'fixedModeSingle'),
+  });
+}
+
+function setSizeMode(mode) {
+  $('sizeMode').value = mode;
+  render();
+}
+
+/** Ô px và thanh kéo luôn cùng giá trị. */
+function setFontPx(px, fromField) {
+  if (fromField !== 'number') $('fontPx').value = px;
+  if (fromField !== 'range') $('fontPxRange').value = px;
+  scheduleRender();
+}
+
+/** Chế độ Cố định: cảnh báo slide sắp đầy / bị tràn khung chữ + gợi ý cỡ lớn nhất còn vừa. */
+function renderFitWarnings(slides, options) {
+  const box = $('fitWarn');
+  const summary = $('fitSum');
+  const lyricSlides = [];
+  slides.forEach((slide, index) => { if (slide.type === 'lyric') lyricSlides.push({ slide, number: index + 1 }); });
+
+  if (options.sizeMode !== 'fixed' || !lyricSlides.length) {
+    box.hidden = true;
+    summary.hidden = true;
+    $('fixedHint').querySelector('.fitmax')?.remove();
+    return;
+  }
+
+  const numbers = (fit) => lyricSlides.filter(({ slide }) => slide.fit === fit).map(({ number }) => '#' + number);
+  const over = numbers('over');
+  const warn = numbers('warn');
+  const shortList = (list) => list.slice(0, 8).join(', ') + (list.length > 8 ? '…' : '');
+
+  const messages = [];
+  if (over.length) messages.push(t('fitOverMsg', { n: over.length, list: shortList(over) }));
+  if (warn.length) messages.push(t('fitWarnMsg', { n: warn.length, list: shortList(warn) }));
+  box.hidden = !messages.length;
+  box.classList.toggle('over', over.length > 0);
+  box.textContent = messages.join(' ');
+
+  summary.hidden = !over.length && !warn.length;
+  summary.classList.toggle('over', over.length > 0);
+  summary.textContent = over.length ? t('fitSumOver', { n: over.length }) : t('fitSumWarn', { n: warn.length });
+
+  // Gợi ý cỡ lớn nhất mà mọi slide còn vừa (bấm để dùng)
+  const maxFit = Math.max(FONT_PX_RANGE.min, Math.min(FONT_PX_RANGE.max, ...lyricSlides.map(({ slide }) => slide.maxFit)));
+  const maxFitEven = maxFit - (maxFit % 2);
+  const hint = $('fixedHint');
+  hint.querySelector('.fitmax')?.remove();
+  const line = document.createElement('span');
+  line.className = 'fitmax';
+  line.innerHTML = `<br>${t('fitMax', { n: maxFitEven })} · <a href="#">${t('fitUse')}</a>`;
+  line.querySelector('a').onclick = (event) => {
+    event.preventDefault();
+    setFontPx(maxFitEven);
+  };
+  hint.appendChild(line);
 }
 
 /* ---------- Lưu bản nháp (localStorage) ---------- */
@@ -147,8 +262,8 @@ const DRAFT_STORAGE_KEY = 'lyricSlides.v1';
 const SAVED_FIELDS = [
   'title', 'titleEn', 'artist', 'lyrics', 'lyricsEn',
   'colorLyrics', 'per', 'repeat', 'chords', 'titleSlide', 'endBlank', 'showLabel', 'labLang',
-  'font', 'pos', 'scale', 'bold', 'upper', 'shadow', 'sameSize',
-  'bgc', 'bg2', 'fgc', 'fgEn', 'grad', 'dim',
+  'font', 'pos', 'sizeMode', 'fontPx', 'scale', 'wrap', 'bold', 'upper', 'shadow', 'sameSize',
+  'bgc', 'bg2', 'fgc', 'fgEn', 'grad', 'dim', 'pptVideo',
 ];
 
 function saveDraft() {
@@ -240,6 +355,13 @@ function initControls() {
   document.querySelectorAll('#themes .theme').forEach((button) => {
     button.onclick = () => applyColorTheme(button);
   });
+
+  // Cỡ chữ: tab Tự động / Cố định (px); ô px ↔ thanh kéo
+  document.querySelectorAll('#sizeModeTabs button').forEach((button) => {
+    button.onclick = () => setSizeMode(button.dataset.mode);
+  });
+  $('fontPxRange').addEventListener('input', () => setFontPx($('fontPxRange').value, 'range'));
+  $('fontPx').addEventListener('change', () => setFontPx(readFontPx()));
   for (const id of ['title', 'titleEn']) $(id).addEventListener('input', growTitleFields);
 
   $('loadEx').onclick = loadExample;

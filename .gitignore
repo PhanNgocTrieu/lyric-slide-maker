@@ -3,3 +3,4 @@ node_modules/
 *.pptx
 Thumbs.db
 tools/out/
+output-test/

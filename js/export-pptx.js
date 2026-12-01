@@ -34,11 +34,26 @@ async function exportPptx() {
   button.disabled = true;
   try {
     await loadPptxLibrary();
-    const presentation = buildPresentation(slides, options);
-    const blob = await presentation.write({ outputType: 'blob' });
+    // Nền video: đọc file video để nhúng (1 lần cho cả bài); không đọc được thì dùng khung hình tĩnh
+    const videoBackground = slides.find((slide) => slide.background && slide.background.video)?.background;
+    let video = null;
+    let videoNote = null;
+    if (videoBackground && !options.pptVideo) {
+      videoNote = t('videoPptxStill');
+    } else if (videoBackground) {
+      try {
+        video = await loadVideoForPptx(videoBackground);
+        videoNote = t('videoPptxOk');
+      } catch (err) {
+        videoNote = err.code === 'webm' ? t('videoPptxWebm') : t('videoPptxFail', { x: err.message || '' });
+      }
+    }
+
+    const { presentation, videoSlides } = buildPresentation(slides, options, !!video);
+    const data = await presentation.write({ outputType: 'arraybuffer' });
+    const blob = await finalizePptx(data, video, videoSlides);
     await saveFile(blob, pptxFileName(options));
-    // Video không nhúng được vào từng slide (quá nặng) → .pptx dùng khung hình tĩnh của video
-    if (slides.some((slide) => slide.background && slide.background.video)) toast(t('videoPptx'));
+    if (videoNote) toast(videoNote);
   } catch (err) {
     toast(err.message || t('pptxErr'));
   } finally {
@@ -98,23 +113,32 @@ const hexColor = (color) => color.replace('#', '');
 const pctToInches = (percent) => (PPT_HEIGHT * percent) / 100;
 const dataUriBody = (uri) => uri.replace(/^data:/, ''); // PptxGenJS nhận "image/png;base64,…"
 
-function buildPresentation(slides, options) {
+/**
+ * Dựng bài trình chiếu bằng PptxGenJS.
+ * embedVideo = true: slide có nền video được ghi vào videoSlides (số thứ tự, từ 1) để
+ * finalizePptx chèn video thật vào (PptxGenJS không hỗ trợ video tự chạy + lặp + dùng chung 1 file).
+ * Trả về { presentation, videoSlides }.
+ */
+function buildPresentation(slides, options, embedVideo) {
   const presentation = new PptxGenJS();
   presentation.layout = 'LAYOUT_WIDE';
   presentation.title = titleOneLine(options.title) || 'Lời bài hát';
 
+  const videoSlides = [];
   const sectionFor = createSectionTracker(presentation, options.labLang);
-  for (const slide of slides) {
+  slides.forEach((slide, index) => {
     const pptSlide = presentation.addSlide({ sectionTitle: sectionFor(slide) });
     if (slide.type === 'blank') {
       pptSlide.background = { color: '000000' };
-      continue;
+      return;
     }
-    addBackground(presentation, pptSlide, slide.background);
-    if (slide.type === 'empty') continue;
+    const withVideo = embedVideo && !!slide.background.video;
+    if (withVideo) videoSlides.push(index + 1);
+    addBackground(presentation, pptSlide, slide.background, withVideo);
+    if (slide.type === 'empty') return;
     addSlideText(presentation, pptSlide, slide, options);
-  }
-  return presentation;
+  });
+  return { presentation, videoSlides };
 }
 
 /**
@@ -152,9 +176,14 @@ function createSectionTracker(presentation, labLang) {
 }
 
 /** Nền = ảnh JPEG (màu + ảnh tĩnh). GIF = ảnh phủ kín slide nằm dưới chữ
-    (PowerPoint chạy chuyển động khi trình chiếu) + hình chữ nhật đen mờ để làm tối. */
-function addBackground(presentation, pptSlide, background) {
+    (PowerPoint chạy chuyển động khi trình chiếu) + hình chữ nhật đen mờ để làm tối.
+    Video (withVideo): video được finalizePptx chèn dưới cùng; ở đây chỉ thêm lớp làm tối. */
+function addBackground(presentation, pptSlide, background, withVideo) {
   pptSlide.background = { data: dataUriBody(background.jpeg) };
+  if (withVideo) {
+    addDimLayer(presentation, pptSlide, background.dim);
+    return;
+  }
   if (!background.gif) return;
 
   pptSlide.addImage({
@@ -166,13 +195,17 @@ function addBackground(presentation, pptSlide, background) {
     sizing: { type: 'cover', w: PPT_WIDTH, h: PPT_HEIGHT },
     altText: 'Ảnh nền',
   });
-  if (background.dim) {
-    pptSlide.addShape(presentation.ShapeType.rect, {
-      x: 0, y: 0, w: PPT_WIDTH, h: PPT_HEIGHT,
-      fill: { color: '000000', transparency: 100 - background.dim },
-      line: { type: 'none' },
-    });
-  }
+  addDimLayer(presentation, pptSlide, background.dim);
+}
+
+/** Hình chữ nhật đen mờ phủ kín slide (làm tối nền chuyển động). */
+function addDimLayer(presentation, pptSlide, dim) {
+  if (!dim) return;
+  pptSlide.addShape(presentation.ShapeType.rect, {
+    x: 0, y: 0, w: PPT_WIDTH, h: PPT_HEIGHT,
+    fill: { color: '000000', transparency: 100 - dim },
+    line: { type: 'none' },
+  });
 }
 
 function addSlideText(presentation, pptSlide, slide, options) {
@@ -272,4 +305,187 @@ function titleBlocks(slide, fontPt, toUpper) {
   if (slide.bilingual) viBlock[viBlock.length - 1].options.breakLine = false;
 
   return slide.bilingual ? [viBlock, lastBlock] : [viBlock];
+}
+
+/* ---------- Video nền & sửa file sau khi PptxGenJS tạo ---------- */
+
+/** Định dạng video PowerPoint chạy được (Windows + Mac). WebM không được hỗ trợ. */
+const PPT_VIDEO_TYPES = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime' };
+const EMU_PER_INCH = 914400;
+const PPT_VIDEO_SHAPE_ID = 9000;
+
+/** Đọc video nền → { bytes, ext, contentType, durationMs, width, height, poster (JPEG chưa làm tối) }. */
+async function loadVideoForPptx(background) {
+  const entry = IMAGES.get(state.imageId);
+  if (!entry || entry.kind !== 'video') throw new Error('no video');
+
+  let response;
+  try {
+    response = await fetch(background.video);
+  } catch (err) {
+    // Mở trang trực tiếp bằng file:// thì trình duyệt chặn đọc file video
+    throw new Error(location.protocol === 'file:' ? t('videoPptxFileProto') : err.message);
+  }
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const blob = await response.blob();
+
+  const fromName = (background.video.split(/[?#]/)[0].split('.').pop() || '').toLowerCase();
+  const fromType = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' }[blob.type];
+  const ext = PPT_VIDEO_TYPES[fromName] ? fromName : fromType || fromName;
+  if (!PPT_VIDEO_TYPES[ext]) {
+    const err = new Error(ext);
+    err.code = 'webm';
+    throw err;
+  }
+
+  const meta = await videoMetadata(background.video);
+  return {
+    bytes: await blob.arrayBuffer(),
+    ext,
+    contentType: PPT_VIDEO_TYPES[ext],
+    durationMs: Math.max(1000, Math.round(meta.duration * 1000)),
+    width: meta.width,
+    height: meta.height,
+    poster: entry.element ? coverJpeg(entry.element) : background.jpeg,
+  };
+}
+
+function videoMetadata(src) {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.preload = 'metadata';
+    video.onloadedmetadata = () => resolve({
+      duration: Number.isFinite(video.duration) ? video.duration : 20,
+      width: video.videoWidth || 1920,
+      height: video.videoHeight || 1080,
+    });
+    video.onerror = () => reject(new Error('video metadata'));
+    video.src = src;
+  });
+}
+
+/** Ảnh phủ kín 1280×720 (không làm tối) → data URI JPEG; dùng làm ảnh bìa của video. */
+function coverJpeg(image) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1280;
+  canvas.height = 720;
+  const ctx = canvas.getContext('2d');
+  const scale = Math.max(1280 / image.naturalWidth, 720 / image.naturalHeight);
+  const w = image.naturalWidth * scale;
+  const h = image.naturalHeight * scale;
+  ctx.drawImage(image, (1280 - w) / 2, (720 - h) / 2, w, h);
+  return canvas.toDataURL('image/jpeg', 0.88);
+}
+
+/**
+ * Sửa file .pptx PptxGenJS vừa tạo (JSZip đi kèm PptxGenJS):
+ *   1. Bỏ viewProps.xml (xem removeViewProps).
+ *   2. Video nền (nếu có): lưu 1 file video duy nhất trong ppt/media, mọi slide cùng trỏ tới;
+ *      video nằm dưới cùng, tắt tiếng, tự chạy khi vào slide và lặp liên tục.
+ */
+async function finalizePptx(data, video, videoSlides) {
+  const zip = await JSZip.loadAsync(data);
+
+  await removeViewProps(zip);
+
+  if (video && videoSlides.length) {
+    const videoPath = `media/bg-video.${video.ext}`;
+    const posterPath = 'media/bg-video-poster.jpg';
+    zip.file('ppt/' + videoPath, video.bytes, { compression: 'STORE' });
+    zip.file('ppt/' + posterPath, video.poster.split(',')[1], { base64: true });
+
+    let types = await zip.file('[Content_Types].xml').async('string');
+    const addDefault = (extension, contentType) => {
+      if (!new RegExp(`Extension="${extension}"`, 'i').test(types)) {
+        types = types.replace('<Default ', `<Default Extension="${extension}" ContentType="${contentType}"/><Default `);
+      }
+    };
+    addDefault(video.ext, video.contentType);
+    addDefault('jpg', 'image/jpeg');
+    zip.file('[Content_Types].xml', types);
+
+    const crop = videoCrop(video.width, video.height);
+    for (const number of videoSlides) {
+      const relsPath = `ppt/slides/_rels/slide${number}.xml.rels`;
+      const slidePath = `ppt/slides/slide${number}.xml`;
+      let rels = await zip.file(relsPath).async('string');
+      rels = rels.replace('</Relationships>',
+        `<Relationship Id="rIdBgVideo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/video" Target="../${videoPath}"/>`
+        + `<Relationship Id="rIdBgMedia" Type="http://schemas.microsoft.com/office/2007/relationships/media" Target="../${videoPath}"/>`
+        + `<Relationship Id="rIdBgPoster" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../${posterPath}"/>`
+        + '</Relationships>');
+      zip.file(relsPath, rels);
+
+      let xml = await zip.file(slidePath).async('string');
+      // Video là hình đầu tiên trong cây hình → nằm dưới lớp làm tối và chữ
+      xml = xml.replace(/(<p:grpSpPr\s*\/>|<\/p:grpSpPr>)/, `$1${videoPicXml(crop)}`);
+      const timing = videoTimingXml(video.durationMs);
+      xml = xml.includes('</p:clrMapOvr>')
+        ? xml.replace('</p:clrMapOvr>', '</p:clrMapOvr>' + timing)
+        : xml.replace('</p:cSld>', '</p:cSld>' + timing);
+      zip.file(slidePath, xml);
+    }
+  }
+
+  return zip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    compression: 'DEFLATE',
+  });
+}
+
+/** Bỏ ppt/viewProps.xml (phần tuỳ chọn của file): PptxGenJS ghi cứng zoom 136% + vị trí cuộn lệch,
+    PowerPoint trên Mac có thể hiện vùng soạn thảo trống. Không có file này PowerPoint dùng mặc định (vừa cửa sổ). */
+async function removeViewProps(zip) {
+  zip.remove('ppt/viewProps.xml');
+  const relsPath = 'ppt/_rels/presentation.xml.rels';
+  const rels = await zip.file(relsPath).async('string');
+  zip.file(relsPath, rels.replace(/<Relationship [^>]*Target="viewProps\.xml"\/>/, ''));
+  const types = await zip.file('[Content_Types].xml').async('string');
+  zip.file('[Content_Types].xml', types.replace(/<Override [^>]*PartName="\/ppt\/viewProps\.xml"[^>]*\/>/, ''));
+}
+
+/** Cắt video cho phủ kín slide 16:9 (như CSS object-fit: cover), đơn vị 1/1000 %. */
+function videoCrop(width, height) {
+  const slideRatio = PPT_WIDTH / PPT_HEIGHT;
+  const ratio = width / height;
+  if (Math.abs(ratio - slideRatio) < 0.01) return '';
+  if (ratio > slideRatio) {
+    const side = Math.round(((1 - slideRatio / ratio) / 2) * 100000);
+    return `<a:srcRect l="${side}" r="${side}"/>`;
+  }
+  const side = Math.round(((1 - ratio / slideRatio) / 2) * 100000);
+  return `<a:srcRect t="${side}" b="${side}"/>`;
+}
+
+function videoPicXml(crop) {
+  const cx = Math.round(PPT_WIDTH * EMU_PER_INCH);
+  const cy = Math.round(PPT_HEIGHT * EMU_PER_INCH);
+  return '<p:pic><p:nvPicPr>'
+    + `<p:cNvPr id="${PPT_VIDEO_SHAPE_ID}" name="Video nền"><a:hlinkClick r:id="" action="ppaction://media"/></p:cNvPr>`
+    + '<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr>'
+    + '<p:nvPr><a:videoFile r:link="rIdBgVideo"/><p:extLst><p:ext uri="{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}">'
+    + '<p14:media xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" r:embed="rIdBgMedia"/>'
+    + '</p:ext></p:extLst></p:nvPr></p:nvPicPr>'
+    + `<p:blipFill><a:blip r:embed="rIdBgPoster"/>${crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>`
+    + `<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>`
+    + '</p:pic>';
+}
+
+/** Hiệu ứng "Phát tự động" + "Lặp lại cho đến khi dừng" + tắt tiếng (giống PowerPoint tự ghi). */
+function videoTimingXml(durationMs) {
+  const target = `<p:tgtEl><p:spTgt spid="${PPT_VIDEO_SHAPE_ID}"/></p:tgtEl>`;
+  return '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
+    + '<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
+    + '<p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst>'
+    + '<p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+    + '<p:par><p:cTn id="5" presetID="1" presetClass="mediacall" presetSubtype="0" fill="hold" nodeType="afterEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+    + `<p:cmd type="call" cmd="playFrom(0.0)"><p:cBhvr><p:cTn id="6" dur="${durationMs}" fill="hold"/>${target}</p:cBhvr></p:cmd>`
+    + '</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>'
+    + '</p:childTnLst></p:cTn>'
+    + '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
+    + '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>'
+    + `<p:video><p:cMediaNode vol="0" mute="1"><p:cTn id="7" repeatCount="indefinite" fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn>${target}</p:cMediaNode></p:video>`
+    + '</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>';
 }

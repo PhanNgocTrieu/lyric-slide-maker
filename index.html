@@ -96,13 +96,37 @@ document.documentElement.dataset.theme=v;})();</script>
             <option value="bottom" data-i18n="posBottom">Phía dưới (livestream)</option>
           </select></div>
       </div>
-      <label class="f" for="scale"><span data-i18n="lblScale">Cỡ chữ tối đa</span> <span id="scaleVal" class="opt"></span></label>
-      <input type="range" id="scale" min="50" max="140" value="100">
+      <label class="f" data-i18n="lblSizeMode">Cỡ chữ</label>
+      <div class="seg" id="sizeModeTabs" role="tablist">
+        <button type="button" role="tab" data-mode="auto" data-i18n-title="tipSizeAuto" title="Tự thu nhỏ chữ cho vừa khung từng slide">↔ <span data-i18n="sizeAuto">Tự động vừa khung</span></button>
+        <button type="button" role="tab" data-mode="fixed" data-i18n-title="tipSizeFixed" title="Chọn cỡ chữ theo px; câu dài tự xuống dòng, mọi slide cùng cỡ chữ">🔒 <span data-i18n="sizeFixed">Cố định (px)</span></button>
+      </div>
+      <input type="hidden" id="sizeMode" value="auto">
+
+      <div id="sizeAutoPanel">
+        <label class="f" for="scale"><span data-i18n="lblScale">Cỡ chữ tối đa</span> <span id="scaleVal" class="opt"></span></label>
+        <input type="range" id="scale" min="50" max="140" value="100">
+        <label class="f" for="wrap" data-i18n="lblWrap">Ngắt dòng</label>
+        <select id="wrap" data-i18n-title="tipWrap" title="Câu dài không vừa 1 dòng ở cỡ chữ tối đa thì xuống dòng (chia đều 2 dòng), để mọi câu cùng cỡ chữ">
+          <option value="auto" data-i18n="wrapAuto">Tự động (giữ cỡ chữ to)</option>
+          <option value="oneLine" data-i18n="wrapOneLine">Ưu tiên mỗi câu 1 dòng</option>
+        </select>
+      </div>
+
+      <div id="sizeFixedPanel" hidden>
+        <label class="f" for="fontPx"><span data-i18n="lblFontPx">Cỡ chữ lời</span> <span id="fontPxVal" class="opt"></span></label>
+        <div class="pxrow">
+          <input type="range" id="fontPxRange" min="24" max="140" step="2" value="72" aria-hidden="true" tabindex="-1">
+          <input type="number" id="fontPx" min="24" max="140" step="2" value="72">
+        </div>
+        <p class="hint" id="fixedHint"></p>
+        <p class="fitwarn" id="fitWarn" hidden></p>
+      </div>
       <div class="checks">
         <label class="chk"><input type="checkbox" id="bold" checked> <span data-i18n="chkBold">Chữ đậm</span></label>
         <label class="chk"><input type="checkbox" id="upper"> <span data-i18n="chkUpper">VIẾT HOA</span></label>
         <label class="chk"><input type="checkbox" id="shadow" checked> <span data-i18n="chkShadow">Đổ bóng chữ</span></label>
-        <label class="chk" data-i18n-title="tipSameSize" title="Mọi slide lời dùng chung 1 cỡ chữ (theo slide dài nhất)"><input type="checkbox" id="sameSize" checked> <span data-i18n="chkSameSize">Cỡ chữ đồng đều</span></label>
+        <label class="chk" id="sameSizeWrap" data-i18n-title="tipSameSize" title="Mọi slide lời dùng chung 1 cỡ chữ (theo slide dài nhất)"><input type="checkbox" id="sameSize" checked> <span data-i18n="chkSameSize">Cỡ chữ đồng đều</span></label>
       </div>
     </div>
 
@@ -138,13 +162,17 @@ document.documentElement.dataset.theme=v;})();</script>
       <p class="hint" id="upHint"></p>
       <label class="f" for="dim"><span data-i18n="lblDim">Làm tối ảnh nền</span> <span id="dimVal" class="opt"></span></label>
       <input type="range" id="dim" min="0" max="85" value="45">
+      <div id="pptVideoWrap" hidden>
+        <div class="checks"><label class="chk"><input type="checkbox" id="pptVideo" checked> <span data-i18n="chkPptVideo">Nhúng video vào PowerPoint</span></label></div>
+        <p class="hint" data-i18n="hintPptVideo">Video tự chạy và lặp lại khi trình chiếu bằng Microsoft PowerPoint. WPS Office có thể không hiện chữ trên video — khi đó bỏ chọn để dùng ảnh tĩnh của video.</p>
+      </div>
     </div>
   </div>
   </aside>
   <div class="split" id="split" role="separator" aria-orientation="vertical" data-i18n-aria="splitAria" aria-label="Kéo để đổi độ rộng phần chỉnh sửa" tabindex="0" data-i18n-title="splitTip" title="Kéo để đổi độ rộng · nhấp đúp để đặt lại"></div>
 
   <main>
-    <div class="mainbar"><h2 data-i18n="preview">Xem trước</h2><span class="count" id="count"></span></div>
+    <div class="mainbar"><h2 data-i18n="preview">Xem trước</h2><span class="count" id="count"></span><span class="fitsum" id="fitSum" hidden></span></div>
     <div id="grid" class="grid"></div>
     <div id="empty" class="empty" hidden><b data-i18n="emptyB">Chưa có slide nào</b><span data-i18n="emptyP">Dán lời bài hát vào ô bên trái, slide sẽ hiện ở đây.</span></div>
   </main>
