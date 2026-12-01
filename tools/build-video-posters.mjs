@@ -2,7 +2,7 @@
 //
 // Mỗi video → assets/mp4/posters/<tên video>.jpg (khung hình ở giây thứ 1, 1280×720).
 // Poster dùng cho: ảnh nhỏ trong danh sách chọn, thumbnail xem trước,
-// và ảnh nền khi xuất PowerPoint (video không được nhúng vào .pptx).
+// và ảnh bìa / ảnh nền khi xuất PowerPoint.
 //
 // Không cần ffmpeg: dùng Chromium của Playwright để giải mã video. Trang được phục vụ
 // qua một địa chỉ http giả (page.route) để canvas không bị "tainted" như khi mở bằng file://.

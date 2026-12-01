@@ -1,0 +1,41 @@
+---
+name: pptx-export
+description: Kiến thức và cách kiểm tra phần xuất PowerPoint (.pptx) của Lyric Slide Maker — PptxGenJS, xử lý lại file bằng JSZip (finalizePptx), nhúng video nền tự chạy/lặp, bỏ viewProps, hỏi tải font. Dùng khi sửa js/export-pptx.js hoặc khi người dùng báo lỗi file .pptx.
+---
+
+# Xuất PowerPoint
+
+## Luồng (`js/export-pptx.js`)
+1. `exportPptx()` — nạp PptxGenJS 3.12.0 từ CDN (`loadPptxLibrary`, có sẵn `window.JSZip` đi kèm).
+2. Nền video + ô `#pptVideo` bật → `loadVideoForPptx()` fetch file video (chỉ mp4/m4v/mov; WebM → ảnh tĩnh + thông báo;
+   `file://` → không fetch được → ảnh tĩnh + thông báo).
+3. `buildPresentation(slides, options, embedVideo)` → `{ presentation, videoSlides }`. LAYOUT_WIDE 13.333×7.5 in.
+   Cỡ chữ: `pt = px × 0.75`; tiếng Anh nhỏ hơn 2pt. Tên đoạn là ô chữ riêng. Mỗi đoạn là một PowerPoint section.
+   Nền: ảnh JPEG làm `slide.background`; GIF là ảnh phủ kín + `addDimLayer`; video chỉ thêm `addDimLayer` (video chèn sau).
+4. `presentation.write({ outputType: 'arraybuffer' })` → `finalizePptx()` sửa zip bằng JSZip:
+   - `removeViewProps()`: xoá `ppt/viewProps.xml` + quan hệ + content type (PptxGenJS ghi zoom 136% và vị trí cuộn lệch).
+   - Video: lưu **1 file** `ppt/media/bg-video.<ext>` (STORE, không nén) + `bg-video-poster.jpg`; mỗi slide có video thêm
+     3 quan hệ (`rIdBgVideo`, `rIdBgMedia`, `rIdBgPoster`), `<p:pic>` (id 9000) là hình **đầu tiên** trong `spTree`
+     (nằm dưới lớp làm tối và chữ), và `<p:timing>` "phát tự động + lặp đến khi dừng + tắt tiếng" (`videoTimingXml`).
+5. `saveFile()` → sau đó `offerFontDownload()` hỏi tải font (`assets/fonts/<Dir>/` → `font-<Tên>.zip`; Arial không hỏi).
+
+## Quy tắc
+- Muốn thứ PptxGenJS không hỗ trợ → sửa XML trong `finalizePptx`, không fork thư viện.
+- Mọi XML chèn vào phải hợp lệ và đúng thứ tự phần tử của OOXML (`p:sld`: cSld → clrMapOvr → transition → timing → extLst).
+- Thêm font mới vào app → thêm TTF tĩnh Regular + Bold có đủ dấu tiếng Việt + `OFL.txt` vào `assets/fonts/<Dir>/`
+  và khai báo trong `FONT_FILES`. Lấy TTF tĩnh: `curl -A "Wget/1.21" "https://fonts.googleapis.com/css2?family=<Tên>:wght@400;700"`.
+  Kiểm tra dấu: `fc-query --format='%{charset}'` phải chứa đủ các chữ như ơ ư ạ ả ấ ầ ẩ ẫ ậ … đ.
+- WPS Office: có thể không hiện chữ trên video, vùng soạn thảo trống — lỗi của WPS, không phải của file.
+  Luôn hỏi người dùng mở bằng phần mềm nào trước khi "sửa" file.
+
+## Kiểm tra file xuất ra
+```bash
+unzip -l out.pptx | grep -E "media/|viewProps"           # video chỉ 1 bản, không còn viewProps
+mkdir x && cd x && unzip -q ../out.pptx
+for f in ppt/slides/*.xml ppt/slides/_rels/*.rels '[Content_Types].xml' ppt/_rels/presentation.xml.rels; do
+  python3 -I -c "import sys,xml.dom.minidom as m; m.parse(sys.argv[1])" "$f" || echo "XML LỖI: $f"; done
+grep -c "p:timing" ppt/slides/slide*.xml                 # slide có video = 1, slide đen = 0
+grep -o "<a:t>[^<]*</a:t>" ppt/slides/slide2.xml         # chữ vẫn còn
+```
+Cần chạy trang qua http để test video / font (xem skill `verify-in-browser`). Máy này không có PowerPoint / LibreOffice →
+ghi rõ trong báo cáo là chưa mở thử trên PowerPoint thật.
