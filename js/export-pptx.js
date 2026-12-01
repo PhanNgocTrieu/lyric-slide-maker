@@ -54,6 +54,7 @@ async function exportPptx() {
     const blob = await finalizePptx(data, video, videoSlides);
     await saveFile(blob, pptxFileName(options));
     if (videoNote) toast(videoNote);
+    await offerFontDownload(options.fontName);
   } catch (err) {
     toast(err.message || t('pptxErr'));
   } finally {
@@ -488,4 +489,48 @@ function videoTimingXml(durationMs) {
     + '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>'
     + `<p:video><p:cMediaNode vol="0" mute="1"><p:cTn id="7" repeatCount="indefinite" fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn>${target}</p:cMediaNode></p:video>`
     + '</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>';
+}
+
+/* ---------- Tải font chữ kèm theo (.zip) ---------- */
+
+/** Font trong assets/fonts/ (Regular + Bold, giấy phép OFL). Arial có sẵn trên máy → không cần tải. */
+const FONT_FILES = {
+  'Be Vietnam Pro': { dir: 'BeVietnamPro', files: ['BeVietnamPro-Regular.ttf', 'BeVietnamPro-Bold.ttf'] },
+  Montserrat: { dir: 'Montserrat', files: ['Montserrat-Regular.ttf', 'Montserrat-Bold.ttf'] },
+  'Roboto Condensed': { dir: 'RobotoCondensed', files: ['RobotoCondensed-Regular.ttf', 'RobotoCondensed-Bold.ttf'] },
+  'Noto Serif': { dir: 'NotoSerif', files: ['NotoSerif-Regular.ttf', 'NotoSerif-Bold.ttf'] },
+};
+
+/** Sau khi tải .pptx: hỏi có tải font đang dùng không; đồng ý thì tải file .zip (font + giấy phép + hướng dẫn cài). */
+async function offerFontDownload(fontName) {
+  const font = FONT_FILES[fontName];
+  if (!font) return;
+  if (await askFontDownload(fontName) !== 'yes') return;
+
+  try {
+    const zip = new JSZip();
+    const folder = zip.folder(fontName);
+    for (const name of [...font.files, 'OFL.txt']) {
+      const response = await fetch(`assets/fonts/${font.dir}/${name}`);
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      folder.file(name, await response.arrayBuffer());
+    }
+    folder.file(t('fontReadmeName'), t('fontReadme', { font: fontName }));
+    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/zip' });
+    await saveFile(blob, `font-${fontName.replace(/\s+/g, '-')}.zip`);
+  } catch (err) {
+    // Mở trang trực tiếp bằng file:// thì trình duyệt chặn đọc file font
+    toast(t('fontDlFail', { dir: `assets/fonts/${font.dir}` }));
+  }
+}
+
+/** Hộp thoại "Tải font chữ?" → Promise<'yes' | 'no'>. */
+function askFontDownload(fontName) {
+  const dialog = $('fontDlg');
+  $('fontDlgText').innerHTML = t('fontDlgText', { font: escapeHtml(fontName) });
+  dialog.returnValue = 'no';
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true });
+    dialog.showModal();
+  });
 }

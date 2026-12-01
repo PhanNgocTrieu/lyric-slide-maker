@@ -186,6 +186,17 @@ document.documentElement.dataset.theme=v;})();</script>
   <div class="hud tl"><button id="pPrev">◀</button><span class="ctr" id="pCtr">1 / 1</span><button id="pNext">▶</button><button id="pBlack" data-i18n="pBlack">Màn đen</button><span class="keys" data-i18n="keys">← → / Space · B màn đen · Esc thoát</span></div>
   <div class="hud tr"><button id="pClose" data-i18n="pClose">✕ Thoát</button></div>
 </div>
+<dialog id="fontDlg">
+  <form method="dialog">
+    <h3 data-i18n="fontDlgTitle">Tải font chữ?</h3>
+    <p id="fontDlgText"></p>
+    <div class="dlg-btns">
+      <button class="btn" value="no" data-i18n="fontDlgNo">Không, cảm ơn</button>
+      <button class="btn pri" value="yes" data-i18n="fontDlgYes">Tải font</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="toast"></div>
 <style id="bgRules"></style>
 

@@ -159,3 +159,11 @@ input[type=color]{width:100%;height:32px;border:1px solid var(--line);border-rad
 .thumb.fit-over{outline:2px solid #ef4444}
 .thumb .fitbadge{position:absolute;right:7px;top:7px;z-index:2;font:700 10.5px/1 'Be Vietnam Pro',sans-serif;padding:4px 7px;border-radius:10px;background:#f59e0b;color:#1a1a1a}
 .thumb.fit-over .fitbadge{background:#ef4444;color:#fff}
+
+/* Hộp thoại hỏi tải font sau khi tải .pptx */
+#fontDlg{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--txt);padding:22px 22px 18px;width:min(440px,calc(100vw - 32px));box-shadow:0 20px 60px rgba(0,0,0,.45)}
+#fontDlg::backdrop{background:rgba(0,0,0,.55)}
+#fontDlg form{margin:0}
+#fontDlg h3{margin:0 0 8px;font-size:17px}
+#fontDlg p{margin:0 0 18px;color:var(--txt2);font-size:14px;line-height:1.55}
+.dlg-btns{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
