@@ -23,6 +23,7 @@ Mỗi file chỉ khai báo hằng / hàm; `js/app.js` nạp cuối và gọi cá
 - Không dùng `import`/`export`, không thêm bước build. Thư viện ngoài chỉ tải từ CDN khi cần (xem `loadPptxLibrary`).
 - App phải chạy được khi mở trực tiếp `index.html` (`file://`). Tính năng cần `fetch` file local (video, font)
   thì phải có đường lui + thông báo khi chạy ở `file://`.
+- Định dạng: thụt lề **4 dấu cách** (xem `.editorconfig`), CSS mỗi thuộc tính một dòng; không viết code dồn trên một dòng.
 - Comment và tên hằng giải thích bằng **tiếng Việt**, ngắn gọn, giống code hiện có. Đặt hằng số "ma thuật" thành hằng có tên ở đầu file.
 - Mọi chữ trên giao diện đi qua i18n (VI + EN) — xem skill `add-ui-option`.
 - Không sửa tay `js/preset-backgrounds.js` (file sinh tự động) — xem skill `add-preset-background`.

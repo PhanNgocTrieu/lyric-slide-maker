@@ -17,13 +17,13 @@ description: Kiến thức và cách kiểm tra phần xuất PowerPoint (.pptx)
    - Video: lưu **1 file** `ppt/media/bg-video.<ext>` (STORE, không nén) + `bg-video-poster.jpg`; mỗi slide có video thêm
      3 quan hệ (`rIdBgVideo`, `rIdBgMedia`, `rIdBgPoster`), `<p:pic>` (id 9000) là hình **đầu tiên** trong `spTree`
      (nằm dưới lớp làm tối và chữ), và `<p:timing>` "phát tự động + lặp đến khi dừng + tắt tiếng" (`videoTimingXml`).
-5. `saveFile()` → sau đó `offerFontDownload()` hỏi tải font (`assets/fonts/<Dir>/` → `font-<Tên>.zip`; Arial không hỏi).
+5. `saveFile()`. Tải font **không** còn đi kèm .pptx: tách sang tab "Tải font" (`js/font-download.js`, tải nhiều font thành 1 .zip).
 
 ## Quy tắc
 - Muốn thứ PptxGenJS không hỗ trợ → sửa XML trong `finalizePptx`, không fork thư viện.
 - Mọi XML chèn vào phải hợp lệ và đúng thứ tự phần tử của OOXML (`p:sld`: cSld → clrMapOvr → transition → timing → extLst).
 - Thêm font mới vào app → thêm TTF tĩnh Regular + Bold có đủ dấu tiếng Việt + `OFL.txt` vào `assets/fonts/<Dir>/`
-  và khai báo trong `FONT_FILES`. Lấy TTF tĩnh: `curl -A "Wget/1.21" "https://fonts.googleapis.com/css2?family=<Tên>:wght@400;700"`.
+  khai báo trong `FONT_FILES` (`js/font-download.js`), thêm `<option>` vào `#font` và vào link Google Fonts trong `index.html`. Lấy TTF tĩnh: `curl -A "Wget/1.21" "https://fonts.googleapis.com/css2?family=<Tên>:wght@400;700"`.
   Kiểm tra dấu: `fc-query --format='%{charset}'` phải chứa đủ các chữ như ơ ư ạ ả ấ ầ ẩ ẫ ậ … đ.
 - WPS Office: có thể không hiện chữ trên video, vùng soạn thảo trống — lỗi của WPS, không phải của file.
   Luôn hỏi người dùng mở bằng phần mềm nào trước khi "sửa" file.

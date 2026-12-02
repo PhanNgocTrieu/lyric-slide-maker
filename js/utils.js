@@ -11,9 +11,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (ch) => HTML_ESCAPE
 /** Hiện thông báo nhỏ ở cuối màn hình trong vài giây. */
 let toastTimer = null;
 function toast(message) {
-  const box = $('toast');
-  box.textContent = message;
-  box.classList.add('on');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => box.classList.remove('on'), 2600);
+    const box = $('toast');
+    box.textContent = message;
+    box.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => box.classList.remove('on'), 2600);
 }

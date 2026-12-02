@@ -38,14 +38,15 @@ No build step, no backend, no account — it is a static web page that runs enti
 - **Chorus auto-repeat** — write `ĐK` / `Chorus` alone on a line and the chorus lyrics are inserted again.
 - **Chord removal** — chord-only lines (`C  G  Am  F`) and inline chords (`Hello [Am]world`) are stripped.
 - **Double-spaced lyrics fix** — lyrics copied from websites with a blank line between every line are detected and cleaned up.
-- **Bilingual slides** — Vietnamese on the top half, English on the bottom half, matched by section name rather than order.
+- **Bilingual slides** — the *above-line* lyrics fill the top half and the *below-line* lyrics the bottom half, matched by section name rather than order. Either language can go on top (e.g. English above, Vietnamese below).
 - **Mashups** — multi-line titles and `title` commands to insert a title slide for each song.
 - **Text options** — font (9 choices, all with full Vietnamese support: Be Vietnam Pro, Montserrat, Roboto Condensed, Noto Serif, Nunito, Oswald, Playfair Display, Dancing Script, Arial), bold, uppercase, shadow and position: centre, top (always below the section name) or bottom (for livestream overlays).
 - **Two font-size modes** — *Auto fit* shrinks text to fit each slide (maximum size, uniform size, line-break preference); *Fixed (px)* uses one size on every slide, always wraps long lines, limits slides to 3 lines (bilingual) / 4 lines, and warns when a slide is almost full or overflowing.
 - **Smart line breaks** — long lines wrap onto balanced lines, preferring breaks after commas, instead of shrinking the whole slide.
 - **Backgrounds** — colour themes and gradients, plus a **Static** mode (still images) and a **Dynamic** mode (animated GIFs and looping MP4 / WebM videos).
 - **Full-screen presenter** with keyboard, click and swipe controls and a black-screen toggle.
-- **PowerPoint export** with real text boxes, one PowerPoint *section* per song section, embedded looping video backgrounds, and an optional download of the font used.
+- **PowerPoint export** with real text boxes, one PowerPoint *section* per song section, and embedded looping video backgrounds.
+- **Download fonts tab** — next to *Preview*: preview every font with Vietnamese and English sample text, tick one or more and download them as one `.zip` (Regular + Bold `.ttf`, OFL licence, install steps).
 - **Interface in English or Vietnamese**, light or dark mode.
 - **Drafts are saved automatically** in the browser (`localStorage`).
 
@@ -105,26 +106,27 @@ The final `Chorus` on its own line repeats the chorus (turn this off with **Auto
 | Command | Result |
 |---|---|
 | `title` / `tựa đề` | Title slide for the song at this point. If the lyrics start with it, no automatic title slide is added. |
-| `title: Vietnamese title \| English title` | Title slide with a custom title — e.g. the second song of a mashup. |
+| `title: Above title \| Below title` | Title slide with a custom title — e.g. the second song of a mashup. |
 | `empty` / `trống` | Empty slide (background only, no text) — unlike the black slide at the end. |
 
 For multiple song titles on the title slide, press **Enter** in the title field to put each title on its own line.
 
 ### Bilingual slides
 
-Paste English lyrics into the second box. Sections are paired **by name**, not by order:
+Paste the lyrics for the top half into **Above-line lyrics** and the second language into **Below-line lyrics**. Either language can go on top — e.g. English above and Vietnamese below when a song is sung that way. Sections are paired **by name**, not by order:
 
 - `Lời 1` / `Phiên khúc 1` ↔ `Verse 1`, `ĐK` ↔ `Chorus`, `Cầu nối` ↔ `Bridge`, and so on.
-- A chorus repeated several times in Vietnamese only needs to be written once in English.
+- A chorus repeated several times in the above-line box only needs to be written once in the below-line box.
+- The same section name can appear more than once: the 1st `Verse 1` above pairs with the 1st `Verse 1` below, the 2nd with the 2nd, and so on. This handles songs sung in one language and then the other (above: `Câu 1`, `Điệp khúc`, `Verse 1`, `Chorus` — below: `Verse 1`, `Chorus`, `Câu 1`, `Điệp khúc`).
 - If neither side has section names, sections are paired in order.
 - In a mashup, write `title` in both boxes to pair sections within each song.
-- Within a section, English lines are distributed in proportion to the Vietnamese lines on each slide.
+- Within a section, below-line lines are distributed in proportion to the above-line lines on each slide.
 
-Sections that cannot be paired are listed in a warning under the English box. English text is drawn 2 pt smaller, in its own colour, below a divider.
+Sections that cannot be paired are listed in a warning under the below-line box. Below-line text is drawn 2 pt smaller, in its own colour (*Below-line text*), below a divider. The two title fields work the same way: *Title (above)* and *Title (below)*.
 
 ### Backgrounds
 
-- **Themes / colours** — pick a preset theme or set background, second background (gradient), text and English-text colours.
+- **Themes / colours** — pick a preset theme or set background, second background (gradient), text and below-line text colours.
 - **Background image → Static** — preset images from `assets/images/`, your own `.jpg` / `.png` / `.webp`, or paste any copied image with **Ctrl+V**.
 - **Background image → Dynamic (GIF, video)** — preset GIFs from `assets/gifs/`, preset videos from `assets/mp4/`, or your own `.gif` / `.mp4` / `.webm`.
   - **GIFs** animate in the preview, in the presenter and in PowerPoint slideshows.
@@ -155,7 +157,7 @@ Click **Download PowerPoint**. The `.pptx` uses the same layout, font sizes and 
 - Animated GIF backgrounds are placed behind the text and animate during the slideshow.
 - MP4 / MOV video backgrounds are embedded **once** and shared by every slide; they autoplay, loop and are muted in the slideshow, and restart on each slide. WebM cannot play in PowerPoint, so a still frame is used. Embedding needs the page served over http (`run.sh`); from `file://` a still frame is used.
 - WPS Office may hide text over a playing video — untick **Embed video in PowerPoint** when presenting with WPS.
-- PowerPoint uses fonts installed on the presenting computer. After the download the app offers a `.zip` of the chosen font (Regular + Bold `.ttf` from `assets/fonts/`, OFL licence, install steps). **Arial** needs no download.
+- PowerPoint uses fonts installed on the presenting computer. Open the **Download fonts** tab (above the preview) to download the fonts you need as a `.zip` (Regular + Bold `.ttf` from `assets/fonts/`, OFL licence, install steps). The font in use is ticked by default; **Arial** needs no download. Downloading needs the page served over http (`run.sh`).
 
 ## Adding preset backgrounds
 
@@ -195,13 +197,14 @@ js/background-picker.js    "Background image" panel: Static / Dynamic, presets, 
 js/slides.js               Slide list, layout (computeLayout), font fitting, slide elements
 js/presenter.js            Full-screen presenter (persistent video layer for video backgrounds)
 js/export-pptx.js          PowerPoint export via PptxGenJS (loaded from a CDN on demand)
+js/font-download.js        "Download fonts" tab: font cards, .zip of the selected fonts (FONT_FILES)
 js/example.js              Example lyrics
 js/app.js                  Entry point: options, render loop, draft saving, event wiring
 assets/images/             Source still backgrounds
 assets/gifs/               Source animated backgrounds
 assets/mp4/                Video backgrounds (served by path, not embedded)
 assets/mp4/posters/        Still frames of the videos — GENERATED by tools/build-video-posters.mjs
-assets/fonts/              Fonts offered for download with the .pptx (Regular + Bold .ttf, OFL)
+assets/fonts/              Fonts offered in the Download fonts tab (Regular + Bold .ttf, OFL)
 tools/build-video-posters.mjs  Extracts poster frames from videos (Playwright)
 tools/build-backgrounds.py Builds js/preset-backgrounds.js from assets/
 tools/check.mjs            Headless end-to-end check (Playwright)
@@ -283,7 +286,7 @@ Current versions of Chrome, Edge, Firefox and Safari. The app relies on CSS cont
 | Download fails with "Couldn't load the PowerPoint library" | The export needs internet access to load PptxGenJS from jsDelivr or unpkg. |
 | Video background shows only a still image | Videos play in the **presenter** only; thumbnails and PowerPoint use a still frame. If the presenter is still static, the browser may not support the video codec — use H.264 MP4 or VP9 WebM. |
 | Fonts look different in PowerPoint | Install the font on the presenting computer, or choose **Arial**. |
-| English lyrics are on the wrong slides | Give sections matching names on both sides; the warning under the English box lists unmatched sections. |
+| Below-line lyrics are on the wrong slides | Give sections matching names on both sides; the warning under the below-line box lists unmatched sections. |
 
 ## License
 

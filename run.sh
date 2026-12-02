@@ -15,16 +15,16 @@ echo "▶ Slide lời bài hát: $URL  (Ctrl+C để dừng)"
 
 # Mở trình duyệt sau khi server khởi động
 (
-  sleep 1
-  if command -v xdg-open >/dev/null; then xdg-open "$URL" >/dev/null 2>&1
-  elif command -v open >/dev/null; then open "$URL"
-  fi
+    sleep 1
+    if command -v xdg-open >/dev/null; then xdg-open "$URL" >/dev/null 2>&1
+    elif command -v open >/dev/null; then open "$URL"
+    fi
 ) &
 
 if command -v python3 >/dev/null; then
-  # Server tĩnh có header "không cache": sửa code xong chỉ cần F5, trình duyệt
-  # không dùng lại file .js cũ (lẫn file cũ + mới sẽ làm trang lỗi, không ra slide).
-  exec python3 - "$PORT" <<'PY'
+    # Server tĩnh có header "không cache": sửa code xong chỉ cần F5, trình duyệt
+    # không dùng lại file .js cũ (lẫn file cũ + mới sẽ làm trang lỗi, không ra slide).
+    exec python3 - "$PORT" <<'PY'
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -36,8 +36,8 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
 ThreadingHTTPServer(('127.0.0.1', int(sys.argv[1])), NoCacheHandler).serve_forever()
 PY
 elif command -v npx >/dev/null; then
-  exec npx --yes http-server -p "$PORT" -a 127.0.0.1 -c-1
+    exec npx --yes http-server -p "$PORT" -a 127.0.0.1 -c-1
 else
-  echo "Cần python3 hoặc Node.js để chạy server." >&2
-  exit 1
+    echo "Cần python3 hoặc Node.js để chạy server." >&2
+    exit 1
 fi

@@ -3,7 +3,9 @@
    Một slide:
      type          'title' | 'lyric' | 'empty' (chỉ có nền) | 'blank' (màn đen)
      title         { title, titleEn, artist }                       — slide tựa đề
-     lines         dòng tiếng Việt;  linesEn: dòng tiếng Anh         — slide lời
+     lines         dòng phía trên;   linesEn: dòng phía dưới         — slide lời
+                   (ô "Lời phía trên" / "Lời phía dưới": ngôn ngữ nào ở trên cũng được;
+                                        tên biến vi/en giữ lại cho gọn, nghĩa là trên/dưới)
      label, kind   tên đoạn và loại đoạn;  repeated: điệp khúc tự lặp
      sectionIndex  thứ tự đoạn (các slide cùng đoạn có cùng số)
    Sau khi tính bố cục (sizeSlides) có thêm:
@@ -17,7 +19,7 @@ const EN_SIZE_DIFF_PX = 2;
 /** Chữ nhỏ hơn mức này thì cho phép xuống dòng thay vì giữ mỗi câu 1 dòng. */
 const MIN_NOWRAP_PX = 44;
 /** Chế độ ngắt dòng "Tự động": chỉ xuống dòng khi nhờ đó chữ to hơn ít nhất 3%
-    (tránh tách câu chỉ để được thêm 1–2px). */
+        (tránh tách câu chỉ để được thêm 1–2px). */
 const WRAP_GAIN = 1.03;
 const MIN_FONT_PX = 12;
 /** Chế độ "Cố định (px)": chữ chiếm từ mức này (so với chiều cao ô) thì cảnh báo sắp tràn. */
@@ -33,22 +35,22 @@ const cleanTitle = (value) => value.split('\n').map((line) => line.trim()).filte
 const titleOneLine = (title) => title.split('\n').join(' + ');
 
 /** Thông tin slide tựa đề. Không có commandText → tên bài;
-    có (dòng "title: A | B") → A tiếng Việt, B tiếng Anh. */
+        có (dòng "title: A | B") → A tiếng Việt, B tiếng Anh. */
 function titleInfo(options, commandText) {
-  if (!commandText) return { title: options.title, titleEn: options.titleEn, artist: options.artist };
-  const [vi, en] = commandText.split('|').map((part) => part.trim());
-  if (vi) return { title: vi, titleEn: en || '', artist: '' };
-  return { title: en || '', titleEn: '', artist: '' };
+    if (!commandText) return { title: options.title, titleEn: options.titleEn, artist: options.artist };
+    const [vi, en] = commandText.split('|').map((part) => part.trim());
+    if (vi) return { title: vi, titleEn: en || '', artist: '' };
+    return { title: en || '', titleEn: '', artist: '' };
 }
 
 /** Tách theo dòng "title" (mashup): mỗi bài là 1 mảng đoạn lời. */
 function splitSongs(sections) {
-  const songs = [[]];
-  for (const section of sections) {
-    if (section.marker === 'title') songs.push([]);
-    else if (!section.marker) songs[songs.length - 1].push(section);
-  }
-  return songs.filter((song) => song.length);
+    const songs = [[]];
+    for (const section of sections) {
+        if (section.marker === 'title') songs.push([]);
+        else if (!section.marker) songs[songs.length - 1].push(section);
+    }
+    return songs.filter((song) => song.length);
 }
 
 /**
@@ -56,101 +58,101 @@ function splitSongs(sections) {
  * Trả về { englishOf: Map(đoạn Việt → đoạn Anh | null), missing: [tên], unused: [tên] }.
  */
 function pairEnglishSections(viAll, enAll) {
-  const viLyrics = viAll.filter((s) => !s.marker);
-  const enLyrics = enAll.filter((s) => !s.marker);
-  const englishOf = new Map();
+    const viLyrics = viAll.filter((s) => !s.marker);
+    const enLyrics = enAll.filter((s) => !s.marker);
+    const englishOf = new Map();
 
-  // Mashup: nếu 2 bên có cùng số bài thì ghép trong phạm vi từng bài
-  // (Verse 1 của bài 2 ↔ Verse 1 của bài 2); không thì ghép trên toàn bộ lời.
-  const viSongs = splitSongs(viAll);
-  const enSongs = splitSongs(enAll);
-  const groups = viSongs.length > 1 && viSongs.length === enSongs.length
-    ? viSongs.map((song, i) => [song, enSongs[i]])
-    : [[viLyrics, enLyrics]];
-  for (const [vi, en] of groups) {
-    const matches = matchSections(vi, en);
-    vi.forEach((section, i) => englishOf.set(section, matches[i]));
-  }
+    // Mashup: nếu 2 bên có cùng số bài thì ghép trong phạm vi từng bài
+    // (Verse 1 của bài 2 ↔ Verse 1 của bài 2); không thì ghép trên toàn bộ lời.
+    const viSongs = splitSongs(viAll);
+    const enSongs = splitSongs(enAll);
+    const groups = viSongs.length > 1 && viSongs.length === enSongs.length
+        ? viSongs.map((song, i) => [song, enSongs[i]])
+        : [[viLyrics, enLyrics]];
+    for (const [vi, en] of groups) {
+        const matches = matchSections(vi, en);
+        vi.forEach((section, i) => englishOf.set(section, matches[i]));
+    }
 
-  // Đoạn tự lặp (VD "ĐK" ghi lại ở bài 2) chưa có lời Anh → dùng lời Anh của đoạn gốc cùng tên
-  for (const section of viLyrics) {
-    if (!section.repeated || englishOf.get(section)) continue;
-    const original = viLyrics.find((s) => s.label === section.label && englishOf.get(s));
-    if (original) englishOf.set(section, englishOf.get(original));
-  }
+    // Đoạn tự lặp (VD "ĐK" ghi lại ở bài 2) chưa có lời Anh → dùng lời Anh của đoạn gốc cùng tên
+    for (const section of viLyrics) {
+        if (!section.repeated || englishOf.get(section)) continue;
+        const original = viLyrics.find((s) => s.label === section.label && englishOf.get(s));
+        if (original) englishOf.set(section, englishOf.get(original));
+    }
 
-  const used = new Set(englishOf.values());
-  const nameOf = (section) => section.label || t('unnamed');
-  const missing = enLyrics.length
-    ? [...new Set(viLyrics.filter((s) => !englishOf.get(s)).map(nameOf))]
-    : [];
-  const unused = enLyrics.filter((s) => !used.has(s)).map(nameOf);
-  return { englishOf, missing, unused };
+    const used = new Set(englishOf.values());
+    const nameOf = (section) => section.label || t('unnamed');
+    const missing = enLyrics.length
+        ? [...new Set(viLyrics.filter((s) => !englishOf.get(s)).map(nameOf))]
+        : [];
+    const unused = enLyrics.filter((s) => !used.has(s)).map(nameOf);
+    return { englishOf, missing, unused };
 }
 
 /** Dòng gợi ý dưới ô lời tiếng Anh: cảnh báo khi có đoạn không ghép được. */
 function showPairingHint({ missing, unused }) {
-  const hint = $('biHint');
-  if (!missing.length && !unused.length) {
-    hint.textContent = t('biHint');
-    hint.style.color = '';
-    return;
-  }
-  const problems = [];
-  if (missing.length) problems.push(t('biMissing', { x: missing.join(', ') }));
-  if (unused.length) problems.push(t('biUnused', { x: unused.join(', ') }));
-  hint.textContent = '⚠ ' + problems.join(' ') + ' ' + t('biFix');
-  hint.style.color = 'var(--acc-txt)';
+    const hint = $('biHint');
+    if (!missing.length && !unused.length) {
+        hint.textContent = t('biHint');
+        hint.style.color = '';
+        return;
+    }
+    const problems = [];
+    if (missing.length) problems.push(t('biMissing', { x: missing.join(', ') }));
+    if (unused.length) problems.push(t('biUnused', { x: unused.join(', ') }));
+    hint.textContent = '⚠ ' + problems.join(' ') + ' ' + t('biFix');
+    hint.style.color = 'var(--acc-txt)';
 }
 
 function buildSlides(options) {
-  const viAll = parseLyrics($('lyrics').value, options);
-  const enText = $('lyricsEn').value;
-  const enAll = enText.trim() ? parseLyrics(enText, options) : [];
-  const pairing = pairEnglishSections(viAll, enAll);
-  showPairingHint(pairing);
+    const viAll = parseLyrics($('lyrics').value, options);
+    const enText = $('lyricsEn').value;
+    const enAll = enText.trim() ? parseLyrics(enText, options) : [];
+    const pairing = pairEnglishSections(viAll, enAll);
+    showPairingHint(pairing);
 
-  const slides = [];
+    const slides = [];
 
-  // Tựa đề tự động ở đầu — bỏ qua nếu lời đã bắt đầu bằng dòng "title"
-  const startsWithTitle = viAll[0] && viAll[0].marker === 'title';
-  if (options.titleSlide && options.title && !startsWithTitle) {
-    slides.push({ type: 'title', title: titleInfo(options) });
-  }
-
-  viAll.forEach((section, sectionIndex) => {
-    if (section.marker === 'empty') {
-      slides.push({ type: 'empty' });
-      return;
-    }
-    if (section.marker === 'title') {
-      const info = titleInfo(options, section.text);
-      if (info.title || info.titleEn) slides.push({ type: 'title', title: info });
-      return;
+    // Tựa đề tự động ở đầu — bỏ qua nếu lời đã bắt đầu bằng dòng "title"
+    const startsWithTitle = viAll[0] && viAll[0].marker === 'title';
+    if (options.titleSlide && options.title && !startsWithTitle) {
+        slides.push({ type: 'title', title: titleInfo(options) });
     }
 
-    // Lời tiếng Anh của đoạn được chia theo tỉ lệ với số dòng tiếng Việt trên mỗi slide
-    const english = pairing.englishOf.get(section);
-    const viCount = section.lines.length;
-    const enIndex = (viIndex) => Math.round((viIndex * english.lines.length) / viCount);
-    let start = 0;
-    for (const lines of splitEvenly(section.lines, options.linesPerSlide)) {
-      const end = start + lines.length;
-      slides.push({
-        type: 'lyric',
-        lines,
-        linesEn: english ? english.lines.slice(enIndex(start), enIndex(end)) : [],
-        label: section.label,
-        kind: section.kind,
-        repeated: !!section.repeated,
-        sectionIndex,
-      });
-      start = end;
-    }
-  });
+    viAll.forEach((section, sectionIndex) => {
+        if (section.marker === 'empty') {
+            slides.push({ type: 'empty' });
+            return;
+        }
+        if (section.marker === 'title') {
+            const info = titleInfo(options, section.text);
+            if (info.title || info.titleEn) slides.push({ type: 'title', title: info });
+            return;
+        }
 
-  if (options.endBlank && slides.length) slides.push({ type: 'blank' });
-  return slides;
+        // Lời tiếng Anh của đoạn được chia theo tỉ lệ với số dòng tiếng Việt trên mỗi slide
+        const english = pairing.englishOf.get(section);
+        const viCount = section.lines.length;
+        const enIndex = (viIndex) => Math.round((viIndex * english.lines.length) / viCount);
+        let start = 0;
+        for (const lines of splitEvenly(section.lines, options.linesPerSlide)) {
+            const end = start + lines.length;
+            slides.push({
+                type: 'lyric',
+                lines,
+                linesEn: english ? english.lines.slice(enIndex(start), enIndex(end)) : [],
+                label: section.label,
+                kind: section.kind,
+                repeated: !!section.repeated,
+                sectionIndex,
+            });
+            start = end;
+        }
+    });
+
+    if (options.endBlank && slides.length) slides.push({ type: 'blank' });
+    return slides;
 }
 
 /* ---------- Bố cục ---------- */
@@ -163,39 +165,39 @@ function buildSlides(options) {
  *   divider: vị trí đường kẻ giữa 2 ngôn ngữ, hoặc null
  */
 function computeLayout(position, bilingual, hasLabel) {
-  let top;
-  let bottom;
-  let label = null;
-  let singleAlign = 'center';
-  if (position === 'top') {
-    // Lời ở phần trên màn hình nhưng luôn nằm DƯỚI tên đoạn (tên đoạn sát mép trên)
-    if (hasLabel) label = { top: 3.5, bottom: 10 };
-    top = hasLabel ? 11 : 4;
-    bottom = top + (bilingual ? 42 : 31); // cùng chiều cao vùng lời với vị trí "Phía dưới"
-    singleAlign = 'top';
-  } else if (position === 'bottom') {
-    // Livestream: lời nằm ở phần dưới màn hình, tên đoạn ngay phía trên lời
-    top = bilingual ? 54 : 64;
-    bottom = bilingual ? 96 : 95;
-    if (hasLabel) label = { top: top - 6.5, bottom: top - 1 };
-  } else {
-    top = hasLabel ? 12 : 8;
-    bottom = bilingual && hasLabel ? 88 : 92;
-    if (hasLabel) label = { top: 3.5, bottom: 10 };
-  }
+    let top;
+    let bottom;
+    let label = null;
+    let singleAlign = 'center';
+    if (position === 'top') {
+        // Lời ở phần trên màn hình nhưng luôn nằm DƯỚI tên đoạn (tên đoạn sát mép trên)
+        if (hasLabel) label = { top: 3.5, bottom: 10 };
+        top = hasLabel ? 11 : 4;
+        bottom = top + (bilingual ? 42 : 31); // cùng chiều cao vùng lời với vị trí "Phía dưới"
+        singleAlign = 'top';
+    } else if (position === 'bottom') {
+        // Livestream: lời nằm ở phần dưới màn hình, tên đoạn ngay phía trên lời
+        top = bilingual ? 54 : 64;
+        bottom = bilingual ? 96 : 95;
+        if (hasLabel) label = { top: top - 6.5, bottom: top - 1 };
+    } else {
+        top = hasLabel ? 12 : 8;
+        bottom = bilingual && hasLabel ? 88 : 92;
+        if (hasLabel) label = { top: 3.5, bottom: 10 };
+    }
 
-  if (!bilingual) return { boxes: [{ top, bottom, align: singleAlign }], label, divider: null };
+    if (!bilingual) return { boxes: [{ top, bottom, align: singleAlign }], label, divider: null };
 
-  const middle = (top + bottom) / 2;
-  const gap = 2.2;
-  return {
-    boxes: [
-      { top, bottom: middle - gap, align: 'bottom' },
-      { top: middle + gap, bottom, align: 'top' },
-    ],
-    label,
-    divider: middle,
-  };
+    const middle = (top + bottom) / 2;
+    const gap = 2.2;
+    return {
+        boxes: [
+            { top, bottom: middle - gap, align: 'bottom' },
+            { top: middle + gap, bottom, align: 'top' },
+        ],
+        label,
+        divider: middle,
+    };
 }
 
 /* ---------- Đo cỡ chữ ---------- */
@@ -204,44 +206,44 @@ const measureBox = $('meas').querySelector('.box');
 const measureText = $('meas').querySelector('.t');
 
 /** Mỗi câu là 1 .ln; trong câu, mỗi vế (tách sau dấu , ; :) là 1 .ph để khi phải xuống dòng
-    thì ưu tiên ngắt ở dấu câu ("Tán dương Ngài không thôi, / tán dương đời đời"). */
+        thì ưu tiên ngắt ở dấu câu ("Tán dương Ngài không thôi, / tán dương đời đời"). */
 const phrasesHtml = (line) => line.split(/(?<=[,;:])\s+/)
-  .map((phrase) => `<span class="ph">${escapeHtml(phrase)}</span>`).join(' ');
+    .map((phrase) => `<span class="ph">${escapeHtml(phrase)}</span>`).join(' ');
 const linesHtml = (lines) => lines.map((line) => `<span class="ln">${phrasesHtml(line)}</span>`).join('');
 
 /** HTML của slide tựa đề: có tên tiếng Anh thì 2 phần (tên Việt | tên Anh + tác giả). */
 function titleHtmlParts(info) {
-  const artist = info.artist ? `<span class="sub">${escapeHtml(info.artist)}</span>` : '';
-  const vi = linesHtml(info.title.split('\n'));
-  if (!info.titleEn) return [vi + artist];
-  return [vi, linesHtml(info.titleEn.split('\n')) + artist];
+    const artist = info.artist ? `<span class="sub">${escapeHtml(info.artist)}</span>` : '';
+    const vi = linesHtml(info.title.split('\n'));
+    if (!info.titleEn) return [vi + artist];
+    return [vi, linesHtml(info.titleEn.split('\n')) + artist];
 }
 
 /** Đặt html vào ô đo #meas theo vị trí box; trả về hàm fits(size) và chiều cao ô (px). */
 function prepareMeasure(html, box) {
-  measureBox.style.top = box.top + '%';
-  measureBox.style.bottom = 100 - box.bottom + '%';
-  measureText.innerHTML = html;
-  measureText.classList.remove('nw');
-  const boxHeight = measureBox.clientHeight;
-  const fits = (size) => {
-    measureText.style.fontSize = size + 'px';
-    return measureText.scrollWidth <= measureText.clientWidth + 1 && measureText.offsetHeight <= boxHeight + 1;
-  };
-  return { fits, boxHeight };
+    measureBox.style.top = box.top + '%';
+    measureBox.style.bottom = 100 - box.bottom + '%';
+    measureText.innerHTML = html;
+    measureText.classList.remove('nw');
+    const boxHeight = measureBox.clientHeight;
+    const fits = (size) => {
+        measureText.style.fontSize = size + 'px';
+        return measureText.scrollWidth <= measureText.clientWidth + 1 && measureText.offsetHeight <= boxHeight + 1;
+    };
+    return { fits, boxHeight };
 }
 
 /** Tìm nhị phân cỡ chữ lớn nhất ≤ maxSize mà fits(size) đúng (nhỏ nhất là MIN_FONT_PX). */
 function largestSize(fits, maxSize) {
-  if (fits(maxSize)) return maxSize;
-  let low = MIN_FONT_PX; // low luôn vừa (hoặc là cỡ nhỏ nhất), high luôn không vừa
-  let high = maxSize;
-  while (high - low > 1) {
-    const mid = (low + high) >> 1;
-    if (fits(mid)) low = mid;
-    else high = mid;
-  }
-  return low;
+    if (fits(maxSize)) return maxSize;
+    let low = MIN_FONT_PX; // low luôn vừa (hoặc là cỡ nhỏ nhất), high luôn không vừa
+    let high = maxSize;
+    while (high - low > 1) {
+        const mid = (low + high) >> 1;
+        if (fits(mid)) low = mid;
+        else high = mid;
+    }
+    return low;
 }
 
 /**
@@ -255,19 +257,19 @@ function largestSize(fits, maxSize) {
  * Trả về { size, noWrap, oneLineSize }.
  */
 function fitFontSize(html, basePx, options, box) {
-  const { fits } = prepareMeasure(html, box);
-  const maxSize = Math.round((basePx * options.scale) / 100);
-  const largestFittingSize = () => largestSize(fits, maxSize);
-  measureText.classList.add('nw');
-  const oneLineSize = largestFittingSize();
-  measureText.classList.remove('nw');
-  if (oneLineSize >= maxSize) return { size: oneLineSize, noWrap: true, oneLineSize };
+    const { fits } = prepareMeasure(html, box);
+    const maxSize = Math.round((basePx * options.scale) / 100);
+    const largestFittingSize = () => largestSize(fits, maxSize);
+    measureText.classList.add('nw');
+    const oneLineSize = largestFittingSize();
+    measureText.classList.remove('nw');
+    if (oneLineSize >= maxSize) return { size: oneLineSize, noWrap: true, oneLineSize };
 
-  const wrapSize = largestFittingSize();
-  const noWrap = options.wrap === 'oneLine'
-    ? oneLineSize >= MIN_NOWRAP_PX
-    : wrapSize < oneLineSize * WRAP_GAIN;
-  return { size: noWrap ? oneLineSize : wrapSize, noWrap, oneLineSize };
+    const wrapSize = largestFittingSize();
+    const noWrap = options.wrap === 'oneLine'
+        ? oneLineSize >= MIN_NOWRAP_PX
+        : wrapSize < oneLineSize * WRAP_GAIN;
+    return { size: noWrap ? oneLineSize : wrapSize, noWrap, oneLineSize };
 }
 
 /**
@@ -277,92 +279,92 @@ function fitFontSize(html, basePx, options, box) {
  *   maxFit — cỡ chữ lớn nhất (px) mà ô này còn vừa
  */
 function measureFixed(html, sizePx, box) {
-  const { fits, boxHeight } = prepareMeasure(html, box);
-  const maxFit = largestSize(fits, 400);
-  measureText.style.fontSize = sizePx + 'px';
-  const overflowX = measureText.scrollWidth > measureText.clientWidth + 1;
-  const fill = overflowX ? Math.max(1.01, measureText.offsetHeight / boxHeight) : measureText.offsetHeight / boxHeight;
-  return { fill, maxFit };
+    const { fits, boxHeight } = prepareMeasure(html, box);
+    const maxFit = largestSize(fits, 400);
+    measureText.style.fontSize = sizePx + 'px';
+    const overflowX = measureText.scrollWidth > measureText.clientWidth + 1;
+    const fill = overflowX ? Math.max(1.01, measureText.offsetHeight / boxHeight) : measureText.offsetHeight / boxHeight;
+    return { fill, maxFit };
 }
 
 /** Cỡ chữ tiếng Anh (px) theo cỡ tiếng Việt: nhỏ hơn 2pt (PowerPoint: pt = px × 0.75). */
 const englishSizePx = (px) => Math.max(MIN_FONT_PX, (Math.round(px * 0.75) - 2) / 0.75);
 
 function sizeLyricSlideFixed(slide, options) {
-  slide.bilingual = slide.linesEn.length > 0;
-  slide.layout = computeLayout(options.position, slide.bilingual, options.showLabel && !!slide.label);
-  slide.labelColor = sectionColor(slide.kind, slide.background.isLight);
-  slide.lyricColor = options.colorLyrics ? slide.labelColor : null;
-  slide.noWrap = false;
-  slide.fontSize = options.fontPx;
+    slide.bilingual = slide.linesEn.length > 0;
+    slide.layout = computeLayout(options.position, slide.bilingual, options.showLabel && !!slide.label);
+    slide.labelColor = sectionColor(slide.kind, slide.background.isLight);
+    slide.lyricColor = options.colorLyrics ? slide.labelColor : null;
+    slide.noWrap = false;
+    slide.fontSize = options.fontPx;
 
-  const vi = measureFixed(linesHtml(slide.lines), options.fontPx, slide.layout.boxes[0]);
-  slide.fill = vi.fill;
-  slide.maxFit = vi.maxFit;
-  if (slide.bilingual) {
-    const en = measureFixed(linesHtml(slide.linesEn), englishSizePx(options.fontPx), slide.layout.boxes[1]);
-    slide.fill = Math.max(slide.fill, en.fill);
-    slide.maxFit = Math.min(slide.maxFit, en.maxFit + EN_SIZE_DIFF_PX);
-  }
-  slide.fit = slide.fill > 1 + 0.01 ? 'over' : slide.fill >= FIT_WARN_RATIO ? 'warn' : 'ok';
+    const vi = measureFixed(linesHtml(slide.lines), options.fontPx, slide.layout.boxes[0]);
+    slide.fill = vi.fill;
+    slide.maxFit = vi.maxFit;
+    if (slide.bilingual) {
+        const en = measureFixed(linesHtml(slide.linesEn), englishSizePx(options.fontPx), slide.layout.boxes[1]);
+        slide.fill = Math.max(slide.fill, en.fill);
+        slide.maxFit = Math.min(slide.maxFit, en.maxFit + EN_SIZE_DIFF_PX);
+    }
+    slide.fit = slide.fill > 1 + 0.01 ? 'over' : slide.fill >= FIT_WARN_RATIO ? 'warn' : 'ok';
 }
 
 function sizeTitleSlide(slide, options) {
-  const parts = titleHtmlParts(slide.title);
-  const base = options.position === 'center' ? BASE_SIZE.title : BASE_SIZE.titleCompact;
-  slide.bilingual = parts.length > 1;
-  slide.layout = computeLayout(options.position, slide.bilingual, false);
-  slide.noWrap = false;
-  slide.fontSize = fitFontSize(parts[0], base, options, slide.layout.boxes[0]).size;
-  if (slide.bilingual) {
-    const en = fitFontSize(parts[1], base, options, slide.layout.boxes[1]);
-    slide.fontSize = Math.min(slide.fontSize, en.size + EN_SIZE_DIFF_PX);
-  }
+    const parts = titleHtmlParts(slide.title);
+    const base = options.position === 'center' ? BASE_SIZE.title : BASE_SIZE.titleCompact;
+    slide.bilingual = parts.length > 1;
+    slide.layout = computeLayout(options.position, slide.bilingual, false);
+    slide.noWrap = false;
+    slide.fontSize = fitFontSize(parts[0], base, options, slide.layout.boxes[0]).size;
+    if (slide.bilingual) {
+        const en = fitFontSize(parts[1], base, options, slide.layout.boxes[1]);
+        slide.fontSize = Math.min(slide.fontSize, en.size + EN_SIZE_DIFF_PX);
+    }
 }
 
 function sizeLyricSlide(slide, options) {
-  slide.bilingual = slide.linesEn.length > 0;
-  slide.layout = computeLayout(options.position, slide.bilingual, options.showLabel && !!slide.label);
-  slide.labelColor = sectionColor(slide.kind, slide.background.isLight);
-  slide.lyricColor = options.colorLyrics ? slide.labelColor : null;
+    slide.bilingual = slide.linesEn.length > 0;
+    slide.layout = computeLayout(options.position, slide.bilingual, options.showLabel && !!slide.label);
+    slide.labelColor = sectionColor(slide.kind, slide.background.isLight);
+    slide.lyricColor = options.colorLyrics ? slide.labelColor : null;
 
-  const vi = fitFontSize(linesHtml(slide.lines), BASE_SIZE.lyric, options, slide.layout.boxes[0]);
-  slide.fontSize = vi.size;
-  slide.noWrap = vi.noWrap;
-  slide.oneLineSize = vi.oneLineSize; // cỡ lớn nhất mà mọi câu vẫn nằm trên 1 dòng
-  if (slide.bilingual) {
-    const en = fitFontSize(linesHtml(slide.linesEn), BASE_SIZE.lyric, options, slide.layout.boxes[1]);
-    slide.fontSize = Math.min(slide.fontSize, en.size + EN_SIZE_DIFF_PX);
-    slide.noWrap = slide.noWrap && en.noWrap;
-    slide.oneLineSize = Math.min(slide.oneLineSize, en.oneLineSize + EN_SIZE_DIFF_PX);
-  }
+    const vi = fitFontSize(linesHtml(slide.lines), BASE_SIZE.lyric, options, slide.layout.boxes[0]);
+    slide.fontSize = vi.size;
+    slide.noWrap = vi.noWrap;
+    slide.oneLineSize = vi.oneLineSize; // cỡ lớn nhất mà mọi câu vẫn nằm trên 1 dòng
+    if (slide.bilingual) {
+        const en = fitFontSize(linesHtml(slide.linesEn), BASE_SIZE.lyric, options, slide.layout.boxes[1]);
+        slide.fontSize = Math.min(slide.fontSize, en.size + EN_SIZE_DIFF_PX);
+        slide.noWrap = slide.noWrap && en.noWrap;
+        slide.oneLineSize = Math.min(slide.oneLineSize, en.oneLineSize + EN_SIZE_DIFF_PX);
+    }
 }
 
 /** Tính bố cục và cỡ chữ cho mọi slide (slide phải có sẵn .background). */
 function sizeSlides(slides, options) {
-  for (const slide of slides) {
-    if (slide.type === 'title') sizeTitleSlide(slide, options);
-    else if (slide.type === 'lyric' && options.sizeMode === 'fixed') sizeLyricSlideFixed(slide, options);
-    else if (slide.type === 'lyric') sizeLyricSlide(slide, options);
-    else slide.fontSize = 0;
-  }
-
-  // Cỡ chữ đồng đều: mọi slide lời dùng chung cỡ nhỏ nhất. Ở chế độ "Tự động" câu dài đã
-  // được xuống dòng nên cỡ chung chỉ bị giới hạn bởi slide nhiều dòng nhất (chiều cao).
-  // Ngắt dòng xét lại TỪNG slide: ở cỡ chung, slide nào vẫn giữ được 1 dòng thì giữ.
-  const lyricSlides = slides.filter((slide) => slide.type === 'lyric');
-  if (options.sizeMode !== 'fixed' && options.sameSize && lyricSlides.length) {
-    const size = Math.min(...lyricSlides.map((slide) => slide.fontSize));
-    for (const slide of lyricSlides) {
-      slide.fontSize = size;
-      slide.noWrap = slide.oneLineSize >= size;
+    for (const slide of slides) {
+        if (slide.type === 'title') sizeTitleSlide(slide, options);
+        else if (slide.type === 'lyric' && options.sizeMode === 'fixed') sizeLyricSlideFixed(slide, options);
+        else if (slide.type === 'lyric') sizeLyricSlide(slide, options);
+        else slide.fontSize = 0;
     }
-  }
 
-  // Tiếng Anh nhỏ hơn tiếng Việt 2pt (PowerPoint: pt = px × 0.75)
-  for (const slide of slides) {
-    if (slide.bilingual) slide.fontSizeEn = englishSizePx(slide.fontSize);
-  }
+    // Cỡ chữ đồng đều: mọi slide lời dùng chung cỡ nhỏ nhất. Ở chế độ "Tự động" câu dài đã
+    // được xuống dòng nên cỡ chung chỉ bị giới hạn bởi slide nhiều dòng nhất (chiều cao).
+    // Ngắt dòng xét lại TỪNG slide: ở cỡ chung, slide nào vẫn giữ được 1 dòng thì giữ.
+    const lyricSlides = slides.filter((slide) => slide.type === 'lyric');
+    if (options.sizeMode !== 'fixed' && options.sameSize && lyricSlides.length) {
+        const size = Math.min(...lyricSlides.map((slide) => slide.fontSize));
+        for (const slide of lyricSlides) {
+            slide.fontSize = size;
+            slide.noWrap = slide.oneLineSize >= size;
+        }
+    }
+
+    // Tiếng Anh nhỏ hơn tiếng Việt 2pt (PowerPoint: pt = px × 0.75)
+    for (const slide of slides) {
+        if (slide.bilingual) slide.fontSizeEn = englishSizePx(slide.fontSize);
+    }
 }
 
 /* ---------- Dựng phần tử slide ---------- */
@@ -373,36 +375,36 @@ const verticalStyle = (area) => `top:${area.top}%;bottom:${100 - area.bottom}%`;
 const fontSizeStyle = (px) => `font-size:${(px / 12.8).toFixed(3)}cqw`;
 
 function createSlideElement(slide, options) {
-  const element = document.createElement('div');
-  element.className = 'slide';
-  if (slide.type === 'blank') {
-    element.classList.add('blank');
+    const element = document.createElement('div');
+    element.className = 'slide';
+    if (slide.type === 'blank') {
+        element.classList.add('blank');
+        return element;
+    }
+    if (slide.background) element.classList.add(slide.background.className);
+    if (slide.type === 'empty') return element;
+
+    const { layout } = slide;
+    let textParts;
+    if (slide.type === 'title') textParts = titleHtmlParts(slide.title);
+    else if (slide.bilingual) textParts = [linesHtml(slide.lines), linesHtml(slide.linesEn)];
+    else textParts = [linesHtml(slide.lines)];
+
+    const textStyles = [fontSizeStyle(slide.fontSize) + (slide.lyricColor ? `;color:${slide.lyricColor}` : '')];
+    if (slide.bilingual) textStyles.push(fontSizeStyle(slide.fontSizeEn) + `;color:${options.textColorEn}`);
+
+    let html = '';
+    if (layout.label) {
+        const color = slide.labelColor || 'var(--fg)';
+        html += `<div class="sl" style="${verticalStyle(layout.label)};color:${color}">${escapeHtml(slide.label)}</div>`;
+    }
+    layout.boxes.forEach((box, i) => {
+        html += `<div class="box align-${box.align}" style="${verticalStyle(box)}">`
+            + `<div class="t${slide.noWrap ? ' nw' : ''}" style="${textStyles[i]}">${textParts[i]}</div>`
+            + '</div>';
+    });
+    if (layout.divider != null) html += `<div class="dv" style="top:${layout.divider}%"></div>`;
+
+    element.innerHTML = html;
     return element;
-  }
-  if (slide.background) element.classList.add(slide.background.className);
-  if (slide.type === 'empty') return element;
-
-  const { layout } = slide;
-  let textParts;
-  if (slide.type === 'title') textParts = titleHtmlParts(slide.title);
-  else if (slide.bilingual) textParts = [linesHtml(slide.lines), linesHtml(slide.linesEn)];
-  else textParts = [linesHtml(slide.lines)];
-
-  const textStyles = [fontSizeStyle(slide.fontSize) + (slide.lyricColor ? `;color:${slide.lyricColor}` : '')];
-  if (slide.bilingual) textStyles.push(fontSizeStyle(slide.fontSizeEn) + `;color:${options.textColorEn}`);
-
-  let html = '';
-  if (layout.label) {
-    const color = slide.labelColor || 'var(--fg)';
-    html += `<div class="sl" style="${verticalStyle(layout.label)};color:${color}">${escapeHtml(slide.label)}</div>`;
-  }
-  layout.boxes.forEach((box, i) => {
-    html += `<div class="box align-${box.align}" style="${verticalStyle(box)}">`
-      + `<div class="t${slide.noWrap ? ' nw' : ''}" style="${textStyles[i]}">${textParts[i]}</div>`
-      + '</div>';
-  });
-  if (layout.divider != null) html += `<div class="dv" style="top:${layout.divider}%"></div>`;
-
-  element.innerHTML = html;
-  return element;
 }
