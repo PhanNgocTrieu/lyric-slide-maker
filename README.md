@@ -40,7 +40,7 @@ No build step, no backend, no account — it is a static web page that runs enti
 - **Double-spaced lyrics fix** — lyrics copied from websites with a blank line between every line are detected and cleaned up.
 - **Bilingual slides** — Vietnamese on the top half, English on the bottom half, matched by section name rather than order.
 - **Mashups** — multi-line titles and `title` commands to insert a title slide for each song.
-- **Text options** — font, bold, uppercase, shadow and position: centre, top (always below the section name) or bottom (for livestream overlays).
+- **Text options** — font (9 choices, all with full Vietnamese support: Be Vietnam Pro, Montserrat, Roboto Condensed, Noto Serif, Nunito, Oswald, Playfair Display, Dancing Script, Arial), bold, uppercase, shadow and position: centre, top (always below the section name) or bottom (for livestream overlays).
 - **Two font-size modes** — *Auto fit* shrinks text to fit each slide (maximum size, uniform size, line-break preference); *Fixed (px)* uses one size on every slide, always wraps long lines, limits slides to 3 lines (bilingual) / 4 lines, and warns when a slide is almost full or overflowing.
 - **Smart line breaks** — long lines wrap onto balanced lines, preferring breaks after commas, instead of shrinking the whole slide.
 - **Backgrounds** — colour themes and gradients, plus a **Static** mode (still images) and a **Dynamic** mode (animated GIFs and looping MP4 / WebM videos).

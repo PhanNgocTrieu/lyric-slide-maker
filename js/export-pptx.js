@@ -499,6 +499,10 @@ const FONT_FILES = {
   Montserrat: { dir: 'Montserrat', files: ['Montserrat-Regular.ttf', 'Montserrat-Bold.ttf'] },
   'Roboto Condensed': { dir: 'RobotoCondensed', files: ['RobotoCondensed-Regular.ttf', 'RobotoCondensed-Bold.ttf'] },
   'Noto Serif': { dir: 'NotoSerif', files: ['NotoSerif-Regular.ttf', 'NotoSerif-Bold.ttf'] },
+  Nunito: { dir: 'Nunito', files: ['Nunito-Regular.ttf', 'Nunito-Bold.ttf'] },
+  Oswald: { dir: 'Oswald', files: ['Oswald-Regular.ttf', 'Oswald-Bold.ttf'] },
+  'Playfair Display': { dir: 'PlayfairDisplay', files: ['PlayfairDisplay-Regular.ttf', 'PlayfairDisplay-Bold.ttf'] },
+  'Dancing Script': { dir: 'DancingScript', files: ['DancingScript-Regular.ttf', 'DancingScript-Bold.ttf'] },
 };
 
 /** Sau khi tải .pptx: hỏi có tải font đang dùng không; đồng ý thì tải file .zip (font + giấy phép + hướng dẫn cài). */
