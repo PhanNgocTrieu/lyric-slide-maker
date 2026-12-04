@@ -313,6 +313,38 @@ function serializeSongs() {
     }));
 }
 
+/** Màu hợp lệ của ô chọn màu. */
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Bản nháp đọc từ localStorage có thể bị sửa (trang khác cùng origin, VD GitHub Pages dùng chung
+ * username.github.io): chỉ giữ giá trị đúng kiểu của từng ô — ô tick: true/false; ô chọn: một trong các
+ * lựa chọn; ô màu: #rrggbb; ô số / thanh kéo: số trong khoảng min–max. Sai thì bỏ (dùng giá trị mặc định).
+ * (Màu được chèn vào thuộc tính style của slide — không kiểm tra thì có thể bị chèn HTML / CSS lạ.)
+ */
+function sanitizePropFields(fields) {
+    const clean = {};
+    for (const [id, value] of Object.entries(fields)) {
+        const field = $(id);
+        if (!field) continue;
+        if (field.type === 'checkbox') {
+            if (typeof value === 'boolean') clean[id] = value;
+        } else if (field.tagName === 'SELECT') {
+            if ([...field.options].some((option) => option.value === value)) clean[id] = value;
+        } else if (field.type === 'color') {
+            if (typeof value === 'string' && HEX_COLOR_RE.test(value)) clean[id] = value.toLowerCase();
+        } else if (field.type === 'number' || field.type === 'range') {
+            const number = Number(value);
+            const min = field.min === '' ? -Infinity : Number(field.min);
+            const max = field.max === '' ? Infinity : Number(field.max);
+            if (value !== '' && Number.isFinite(number)) clean[id] = String(Math.min(max, Math.max(min, number)));
+        } else if (id === 'sizeMode') {
+            if (value === 'auto' || value === 'fixed') clean[id] = value;
+        }
+    }
+    return clean;
+}
+
 /** Khôi phục danh sách bài từ bản nháp. defaultProps: thuộc tính mặc định (các ô tuỳ chọn khi chưa có nháp).
         Bản nháp cũ (1 bài; tuỳ chọn và nền nằm ở cấp ngoài) → 1 bài mang các tuỳ chọn đó. */
 function restoreSongs(data, defaultProps) {
@@ -320,7 +352,7 @@ function restoreSongs(data, defaultProps) {
         PROP_FIELDS.filter((id) => source && id in source).map((id) => [id, source[id]]),
     );
     const propsFrom = (fields, bg) => ({
-        fields: { ...defaultProps.fields, ...pickFields(fields) },
+        fields: { ...defaultProps.fields, ...sanitizePropFields(pickFields(fields)) },
         image: bg ? imageStateFromSaved(bg) : cloneProps(defaultProps.image),
     });
 

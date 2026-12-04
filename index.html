@@ -2,6 +2,10 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<!-- Content-Security-Policy: chỉ chạy script của trang, script chủ đề (mã băm sha256 bên dưới — sửa script đó thì
+     tính lại: python3 -c "import hashlib,base64,re;s=open('index.html').read();print(base64.b64encode(hashlib.sha256(re.search(r'<script>(.*?)</script>',s,re.S).group(1).encode()).digest()).decode())")
+     và PptxGenJS từ 2 CDN; font Google; ảnh / video từ trang, data: và blob: (ảnh tải lên / dán). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-LhurHpMa03vLubkcilypWddonMQ2eO9UUCpq99O9uTY=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tạo slide lời bài hát</title>
 <script>/* Đặt chế độ sáng / tối trước khi vẽ trang để không bị nháy màu */

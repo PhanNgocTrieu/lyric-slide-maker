@@ -232,6 +232,13 @@ Click **Download PowerPoint**. The file is named `worship_<YYYYMMDD>.pptx` after
 
 Images and GIFs are embedded as data URIs so the app keeps working from `file://` (browsers block canvas access to images loaded from `file://` paths). Still images wider than 1920 px are downscaled; GIFs are kept byte-for-byte so they still animate. Videos are too large to embed: the bundle stores their **relative path** plus a thumbnail and poster frame, so the `assets/mp4/` folder must be deployed next to `index.html`. **Do not edit `js/preset-backgrounds.js` by hand.**
 
+## Security
+
+- **Content-Security-Policy** (meta tag in `index.html`): only the page's own scripts, the theme script (by hash) and PptxGenJS from jsDelivr / unpkg may run; inline event handlers, `eval` and `javascript:` URLs are blocked.
+- **Subresource Integrity**: PptxGenJS is loaded with a pinned `sha384` hash — a modified file on the CDN is refused.
+- **Drafts** read back from `localStorage` are type-checked (checkboxes, select options, `#rrggbb` colours, numbers in range) before use, and all lyric text is HTML-escaped.
+- Everything runs in the browser: lyrics, images and videos are never uploaded anywhere. The only outside requests are Google Fonts (CSS + font files) and the PptxGenJS library when exporting.
+
 ## Development
 
 ### Project structure

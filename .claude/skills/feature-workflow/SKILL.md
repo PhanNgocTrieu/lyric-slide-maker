@@ -20,6 +20,13 @@ Mỗi file chỉ khai báo hằng / hàm; `js/app.js` nạp cuối và gọi cá
 ## 2. Nguyên tắc
 - **Giữ tính năng cũ**: thêm chế độ / tùy chọn mới bên cạnh (tab, checkbox, select), không thay hành vi mặc định đang có,
   trừ khi người dùng yêu cầu rõ.
+- **Bảo mật** (xem `reports/kiem-tra-bao-mat_2026-12-05.md`):
+  - `index.html` có **Content-Security-Policy**. Thêm thư viện / font từ domain mới, `fetch` ra ngoài, hoặc sửa
+    `<script>` nội tuyến chủ đề → phải sửa CSP (và mã băm sha256 của script đó, cách tính ghi ngay trên thẻ meta).
+    Không dùng `onclick="…"` trong HTML, `eval`, `javascript:` — CSP chặn.
+  - Script tải từ CDN phải có SRI (xem `PPTX_LIBRARY_INTEGRITY`).
+  - Chữ người dùng nhập → `escapeHtml()` trước khi đưa vào `innerHTML`. Giá trị đọc từ localStorage phải kiểm tra
+    kiểu (xem `sanitizePropFields` trong `songs.js`) — đừng chèn thẳng vào HTML / style.
 - Không dùng `import`/`export`, không thêm bước build. Thư viện ngoài chỉ tải từ CDN khi cần (xem `loadPptxLibrary`).
 - App phải chạy được khi mở trực tiếp `index.html` (`file://`). Tính năng cần `fetch` file local (video, font)
   thì phải có đường lui + thông báo khi chạy ở `file://`.

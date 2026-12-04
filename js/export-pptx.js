@@ -6,6 +6,10 @@ const PPTX_LIBRARY_URLS = [
     'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
     'https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
 ];
+/** Mã băm SRI của pptxgen.bundle.js 3.12.0 (2 CDN trả về cùng 1 file): CDN trả file khác (bị sửa) thì trình
+        duyệt không chạy. Đổi phiên bản thư viện → tính lại:
+        curl -sL <url> | openssl dgst -sha384 -binary | openssl base64 -A */
+const PPTX_LIBRARY_INTEGRITY = 'sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ';
 
 /** Kích thước slide LAYOUT_WIDE (inch). */
 const PPT_WIDTH = 13.333;
@@ -69,9 +73,13 @@ async function exportPptx() {
 
 /* ---------- Thư viện & lưu file ---------- */
 
-function loadScript(src) {
+function loadScript(src, integrity) {
     return new Promise((resolve, reject) => {
         const script = document.createElement('script');
+        if (integrity) {
+            script.integrity = integrity;
+            script.crossOrigin = 'anonymous';
+        }
         script.src = src;
         script.onload = resolve;
         script.onerror = reject;
@@ -104,7 +112,7 @@ async function loadPptxLibrary() {
     installFastSetImmediate();
     for (const url of PPTX_LIBRARY_URLS) {
         try {
-            await loadScript(url);
+            await loadScript(url, PPTX_LIBRARY_INTEGRITY);
             if (window.PptxGenJS) return;
         } catch (err) { /* thử CDN tiếp theo */ }
     }
