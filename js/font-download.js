@@ -26,7 +26,7 @@ const FONT_SAMPLE_EN = 'Amazing grace, how sweet the sound';
 const selectedFonts = new Set();
 let fontSelectionTouched = false;
 
-/** Tab phía trên vùng xem trước: 'preview' | 'fonts'. */
+/** Tab phía trên vùng xem trước: 'preview' | 'flow' | 'fonts'. */
 function setMainTab(tab) {
     document.querySelectorAll('#mainTabs button').forEach((button) => {
         const active = button.dataset.tab === tab;
@@ -35,8 +35,11 @@ function setMainTab(tab) {
     });
     $('previewPane').hidden = tab !== 'preview';
     $('previewInfo').hidden = tab !== 'preview';
+    $('flowPane').hidden = tab !== 'flow';
+    $('app').classList.toggle('flowmode', tab === 'flow'); // cột xem trước ghim bên phải (css)
     $('fontsPane').hidden = tab !== 'fonts';
     if (tab === 'fonts') renderFontList();
+    if (tab === 'flow') renderFlowPreview();
 }
 
 /** Vẽ danh sách thẻ font: tên, câu mẫu bằng chính font đó, ô chọn, nhãn "Đang dùng". */

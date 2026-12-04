@@ -298,3 +298,88 @@ function splitEvenly(lines, maxPerSlide) {
     }
     return chunks;
 }
+
+/* ---------- Flow: thứ tự hát ----------
+   Người dùng ghi thứ tự các đoạn, VD: "Câu 1 -> ĐK -> Câu 2 -> ĐK x2 -> empty".
+   Ngăn cách bằng -> → => > , ; hoặc xuống dòng. Mỗi bước là:
+     tên đoạn (giống tên đoạn trong lời: Câu 1, Lời 2, ĐK, Verse 1, Chorus…) — chữ trong ngoặc được bỏ qua
+       nếu phần trước đã là tên đoạn, VD "Câu 1 (verse 1)"
+     title / empty (giống dòng lệnh trong lời)
+     thêm "x2" / "×3" ở cuối để lặp lại bước đó */
+const FLOW_SEPARATOR_RE = /\s*(?:-+>|→|=+>|>|,|;|\n)\s*/u;
+const FLOW_REPEAT_RE = /\s*(?:\(\s*)?[x×]\s*(\d+)\s*\)?\s*$/iu;
+/** Số lần lặp tối đa của một bước (tránh gõ nhầm "x100"). */
+const FLOW_MAX_REPEAT = 10;
+
+/** Đọc một bước flow → { token, marker?, text?, kind?, num? } (kind rỗng = không nhận ra). */
+function parseFlowStep(token) {
+    let name = token;
+    let times = 1;
+    const repeat = name.match(FLOW_REPEAT_RE);
+    if (repeat && repeat.index > 0) {
+        times = Math.max(1, Math.min(FLOW_MAX_REPEAT, +repeat[1]));
+        name = name.slice(0, repeat.index).trim();
+    }
+
+    const step = { token, kind: '', num: '' };
+    const command = name.match(COMMAND_RE);
+    if (command) {
+        step.marker = COMMANDS[command[1].toLowerCase()];
+        step.text = (command[2] || '').trim();
+        return { step, times };
+    }
+
+    // Thử nguyên văn, rồi bỏ phần trong ngoặc, rồi từng phần trong ngoặc: "Câu 1 (verse 1)"
+    const insideBrackets = [...name.matchAll(/\(([^)]*)\)/g)].map((match) => match[1].trim());
+    const candidates = [name, name.replace(/\([^)]*\)/g, ' ').trim(), ...insideBrackets];
+    for (const candidate of candidates) {
+        const label = candidate && candidate.match(SECTION_LABEL_RE);
+        if (!label) continue;
+        step.kind = SECTION_KEYWORDS[label[1].toLowerCase()];
+        step.num = label[2] || '';
+        break;
+    }
+    return { step, times };
+}
+
+/** Chữ flow → danh sách bước (đã trải các bước "x2"). */
+function parseFlow(text) {
+    const steps = [];
+    const tokens = (text || '').normalize('NFC').split(FLOW_SEPARATOR_RE).map((token) => token.trim()).filter(Boolean);
+    for (const token of tokens) {
+        const { step, times } = parseFlowStep(token);
+        for (let i = 0; i < times; i++) steps.push({ ...step });
+    }
+    return steps;
+}
+
+/** Tìm đoạn lời cho một bước: cùng loại + cùng số; không ghi số → đoạn đầu tiên của loại đó.
+        Ưu tiên đoạn gốc (không phải đoạn tự lặp "ĐK" chỉ ghi tên). */
+function findFlowSection(step, lyricSections) {
+    const sameKind = lyricSections.filter((section) => section.kind === step.kind);
+    if (!sameKind.length) return null;
+    const originalFirst = (list) => list.find((section) => !section.repeated) || list[0] || null;
+
+    if (step.num) {
+        const exact = sameKind.filter((section) => section.num === step.num);
+        if (exact.length) return originalFirst(exact);
+        // "ĐK 1" trong flow, lời chỉ có một "ĐK" không số → vẫn khớp
+        const unnumbered = sameKind.filter((section) => !section.num);
+        const distinct = new Set(sameKind.map((section) => section.num));
+        return distinct.size === 1 && unnumbered.length ? originalFirst(unnumbered) : null;
+    }
+    const unnumbered = sameKind.filter((section) => !section.num);
+    return originalFirst(unnumbered.length ? unnumbered : sameKind);
+}
+
+/** Ghép từng bước flow với đoạn lời. Trả về [{ step, section }] — section null = không tìm thấy;
+        bước title / empty có section là một dòng lệnh { marker, text }. */
+function resolveFlow(steps, sections) {
+    const lyricSections = sections.filter((section) => !section.marker && section.lines.length);
+    return steps.map((step) => {
+        if (step.marker) {
+            return { step, section: { marker: step.marker, text: step.text, label: '', kind: '', num: '', lines: [] } };
+        }
+        return { step, section: step.kind ? findFlowSection(step, lyricSections) : null };
+    });
+}

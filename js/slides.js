@@ -7,7 +7,7 @@
                    (ô "Lời phía trên" / "Lời phía dưới": ngôn ngữ nào ở trên cũng được;
                                         tên biến vi/en giữ lại cho gọn, nghĩa là trên/dưới)
      label, kind   tên đoạn và loại đoạn;  repeated: điệp khúc tự lặp
-     sectionIndex  thứ tự đoạn (các slide cùng đoạn có cùng số)
+     sectionIndex  thứ tự đoạn (các slide cùng đoạn có cùng số; theo flow thì là thứ tự bước flow)
    Sau khi tính bố cục (sizeSlides) có thêm:
      background, layout, bilingual, fontSize, fontSizeEn, noWrap, labelColor, lyricColor
 
@@ -112,44 +112,55 @@ function buildSlides(options) {
     const pairing = pairEnglishSections(viAll, enAll);
     showPairingHint(pairing);
 
+    // Thứ tự các đoạn: theo flow (tab Flow) nếu có, không thì theo thứ tự trong lời
+    const flowSteps = options.useFlow ? parseFlow(options.flow) : [];
+    const flow = flowSteps.length ? resolveFlow(flowSteps, viAll) : null;
+    const sequence = flow
+        ? flow.filter((item) => item.section).map((item, i) => ({ section: item.section, flowItem: item, sectionIndex: i }))
+        : viAll.map((section, sectionIndex) => ({ section, sectionIndex }));
+
     const slides = [];
 
-    // Tựa đề tự động ở đầu — bỏ qua nếu lời đã bắt đầu bằng dòng "title"
-    const startsWithTitle = viAll[0] && viAll[0].marker === 'title';
+    // Tựa đề tự động ở đầu — bỏ qua nếu lời (hoặc flow) đã bắt đầu bằng "title"
+    const startsWithTitle = sequence[0] && sequence[0].section.marker === 'title';
     if (options.titleSlide && options.title && !startsWithTitle) {
         slides.push({ type: 'title', title: titleInfo(options) });
     }
 
-    viAll.forEach((section, sectionIndex) => {
+    const timesUsed = new Map(); // flow: đoạn hát lần thứ 2 trở đi được đánh dấu ↻
+    for (const { section, flowItem, sectionIndex } of sequence) {
+        const slideCountBefore = slides.length;
         if (section.marker === 'empty') {
             slides.push({ type: 'empty' });
-            return;
-        }
-        if (section.marker === 'title') {
+        } else if (section.marker === 'title') {
             const info = titleInfo(options, section.text);
             if (info.title || info.titleEn) slides.push({ type: 'title', title: info });
-            return;
-        }
+        } else {
+            const used = (timesUsed.get(section) || 0) + 1;
+            timesUsed.set(section, used);
 
-        // Lời tiếng Anh của đoạn được chia theo tỉ lệ với số dòng tiếng Việt trên mỗi slide
-        const english = pairing.englishOf.get(section);
-        const viCount = section.lines.length;
-        const enIndex = (viIndex) => Math.round((viIndex * english.lines.length) / viCount);
-        let start = 0;
-        for (const lines of splitEvenly(section.lines, options.linesPerSlide)) {
-            const end = start + lines.length;
-            slides.push({
-                type: 'lyric',
-                lines,
-                linesEn: english ? english.lines.slice(enIndex(start), enIndex(end)) : [],
-                label: section.label,
-                kind: section.kind,
-                repeated: !!section.repeated,
-                sectionIndex,
-            });
-            start = end;
+            // Lời tiếng Anh của đoạn được chia theo tỉ lệ với số dòng tiếng Việt trên mỗi slide
+            const english = pairing.englishOf.get(section);
+            const viCount = section.lines.length;
+            const enIndex = (viIndex) => Math.round((viIndex * english.lines.length) / viCount);
+            let start = 0;
+            for (const lines of splitEvenly(section.lines, options.linesPerSlide)) {
+                const end = start + lines.length;
+                slides.push({
+                    type: 'lyric',
+                    lines,
+                    linesEn: english ? english.lines.slice(enIndex(start), enIndex(end)) : [],
+                    label: section.label,
+                    kind: section.kind,
+                    repeated: !!section.repeated || used > 1,
+                    sectionIndex,
+                });
+                start = end;
+            }
         }
-    });
+        if (flowItem) flowItem.slideCount = slides.length - slideCountBefore;
+    }
+    showFlowSteps(flow, viAll);
 
     if (options.endBlank && slides.length) slides.push({ type: 'blank' });
     return slides;

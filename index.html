@@ -179,6 +179,7 @@ document.documentElement.dataset.theme=v;})();</script>
         <div class="mainbar">
             <div class="seg" id="mainTabs" role="tablist">
                 <button type="button" role="tab" data-tab="preview">👁 <span data-i18n="preview">Xem trước</span></button>
+                <button type="button" role="tab" data-tab="flow" data-i18n-title="tipFlow" title="Tạo slide theo thứ tự hát các đoạn">🔀 <span data-i18n="tabFlow">Flow</span><span class="flowdot" id="flowDot" hidden>●</span></button>
                 <button type="button" role="tab" data-tab="fonts">🔤 <span data-i18n="tabFonts">Tải font</span></button>
             </div>
             <span class="previewinfo" id="previewInfo"><span class="count" id="count"></span><span class="fitsum" id="fitSum" hidden></span></span>
@@ -186,6 +187,37 @@ document.documentElement.dataset.theme=v;})();</script>
         <div id="previewPane">
             <div id="grid" class="grid"></div>
             <div id="empty" class="empty" hidden><b data-i18n="emptyB">Chưa có slide nào</b><span data-i18n="emptyP">Dán lời bài hát vào ô bên trái, slide sẽ hiện ở đây.</span></div>
+        </div>
+        <div id="flowPane" hidden>
+            <div class="flowmain">
+            <p class="hint flowintro" data-i18n-html="flowIntro">Ghi thứ tự hát các đoạn, VD: <b>Câu 1 -&gt; ĐK -&gt; Câu 2 -&gt; ĐK -&gt; ĐK</b>.</p>
+            <details class="flowref" id="flowRef" open>
+                <summary data-i18n="flowRefTitle">Bảng tên đoạn có thể ghi</summary>
+                <p class="hint" data-i18n-html="flowRefHint">Mỗi bước phải dùng một trong các tên dưới đây (không phân biệt hoa thường), thêm số nếu có: <b>Câu 1</b>, <b>Verse 2</b>. Viết tắt khác như <b>L1</b>, <b>V1</b>, <b>C</b> sẽ không được nhận ra.</p>
+                <div class="flowtablewrap" id="flowRefWrap">
+                <table class="flowtable">
+                    <thead><tr><th data-i18n="flowRefKind">Loại đoạn</th><th data-i18n="flowRefNames">Có thể ghi</th><th data-i18n="flowRefExample">Ví dụ</th></tr></thead>
+                    <tbody id="flowRefBody"></tbody>
+                </table>
+                </div>
+            </details>
+            <div class="checks"><label class="chk"><input type="checkbox" id="useFlow" checked> <span data-i18n="chkUseFlow">Tạo slide theo flow</span></label></div>
+            <label class="f" for="flow" data-i18n="lblFlow">Flow</label>
+            <textarea id="flow" class="flowinput" rows="3" spellcheck="false" data-i18n-ph="phFlow" placeholder="VD: Câu 1 -> ĐK -> Câu 2 -> ĐK -> ĐK"></textarea>
+            <div class="flowbar">
+                <button class="btn sm" id="flowFromLyrics" type="button" data-i18n="flowFromLyrics">Lấy theo thứ tự lời</button>
+                <button class="btn sm" id="flowClear" type="button" data-i18n="flowClear">Xoá flow</button>
+            </div>
+            <label class="f" data-i18n="flowParts">Đoạn có trong lời (bấm để thêm vào flow)</label>
+            <div class="flowchips" id="flowChips"></div>
+            <p class="hint" id="flowNoParts" data-i18n="flowNoParts" hidden>Ô lời chưa có đoạn nào có tên — ghi tên đoạn (Câu 1, ĐK…) trong lời để dùng flow.</p>
+            <p class="hint flowstatus" id="flowStatus"></p>
+            <ol class="flowsteps" id="flowSteps"></ol>
+            </div>
+            <div class="flowside">
+                <div class="flowsidehead"><b data-i18n="preview">Xem trước</b><span class="count" id="flowCount"></span></div>
+                <div class="flowgrid" id="flowGrid"></div>
+            </div>
         </div>
         <div id="fontsPane" hidden>
             <p class="hint fontsintro" data-i18n-html="fontsIntro">PowerPoint dùng font đã cài trên máy trình chiếu. Máy chưa cài font sẽ hiện chữ bằng font khác (sai dấu, lệch khung). Chọn font cần dùng rồi tải về — file .zip có font, giấy phép và hướng dẫn cài.</p>
@@ -222,6 +254,7 @@ document.documentElement.dataset.theme=v;})();</script>
 <script src="js/presenter.js"></script>
 <script src="js/export-pptx.js"></script>
 <script src="js/font-download.js"></script>
+<script src="js/flow.js"></script>
 <script src="js/example.js"></script>
 <script src="js/app.js"></script>
 </body>

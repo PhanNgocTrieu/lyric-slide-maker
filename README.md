@@ -14,6 +14,7 @@ No build step, no backend, no account — it is a static web page that runs enti
 - [Quick start](#quick-start)
 - [Usage](#usage)
   - [Writing lyrics](#writing-lyrics)
+  - [Song flow](#song-flow)
   - [Bilingual slides](#bilingual-slides)
   - [Backgrounds](#backgrounds)
   - [Presenting](#presenting)
@@ -46,6 +47,7 @@ No build step, no backend, no account — it is a static web page that runs enti
 - **Backgrounds** — colour themes and gradients, plus a **Static** mode (still images) and a **Dynamic** mode (animated GIFs and looping MP4 / WebM videos).
 - **Full-screen presenter** with keyboard, click and swipe controls and a black-screen toggle.
 - **PowerPoint export** with real text boxes, one PowerPoint *section* per song section, and embedded looping video backgrounds.
+- **Flow tab** — write the order the sections are sung (`Verse 1 -> Chorus -> Chorus`); slides follow that order, reusing each section's lyrics, so a repeated chorus is written only once.
 - **Download fonts tab** — next to *Preview*: preview every font with Vietnamese and English sample text, tick one or more and download them as one `.zip` (Regular + Bold `.ttf`, OFL licence, install steps).
 - **Interface in English or Vietnamese**, light or dark mode.
 - **Drafts are saved automatically** in the browser (`localStorage`).
@@ -110,6 +112,26 @@ The final `Chorus` on its own line repeats the chorus (turn this off with **Auto
 | `empty` / `trống` | Empty slide (background only, no text) — unlike the black slide at the end. |
 
 For multiple song titles on the title slide, press **Enter** in the title field to put each title on its own line.
+
+### Song flow
+
+Open the **Flow** tab (above the preview) and write the order the sections are sung. Each section's lyrics are written once in the lyrics box; the flow decides which slides are made and in what order.
+
+```text
+Câu 1 (verse 1) -> ĐK -> ĐK
+```
+
+With the lyrics `Câu 1` + `Điệp khúc` this makes the Verse 1 slides followed by the Chorus slides twice (the second time marked ↻).
+
+- Steps are separated by `->`, `→`, `>`, `,`, `;` or new lines.
+- Each step is a section name, written the same way as in the lyrics (`Câu 1`, `Lời 2`, `Verse 1`, `ĐK`, `Điệp khúc`, `Chorus`, `Bridge`…). Vietnamese and English names are interchangeable — `Câu 1` matches `Verse 1`. Text in brackets is ignored when the part before it is a section name.
+- A step without a number (`ĐK`) uses the first section of that type; `Câu 2` needs a `Câu 2` / `Verse 2` in the lyrics.
+- `ĐK x2` repeats a step; `title` / `empty` insert a title slide / empty slide.
+- The **Section names you can use** table in the Flow tab lists every accepted name per section type (built from the same keyword list the lyrics parser uses). Other abbreviations such as `L1`, `V1` or `C` are not recognised.
+- Steps that match no section are shown in red in the Flow tab and skipped.
+- Click a section button to append it, or **Use lyrics order** to start from the order of the lyrics box. Untick **Build slides from the flow** or clear the flow to go back to the lyrics order. A dot on the tab shows the flow is in use.
+- The below-line lyrics follow the same flow automatically.
+- While the Flow tab is open, a preview column is pinned to the right edge of the window (from under the header to the bottom) and shows the slides top to bottom with its own scroll bar, so you can edit the flow and see the result at the same time. On screens narrower than 1100px it sits below the flow instead. Click a slide to present from it.
 
 ### Bilingual slides
 
@@ -198,6 +220,7 @@ js/slides.js               Slide list, layout (computeLayout), font fitting, sli
 js/presenter.js            Full-screen presenter (persistent video layer for video backgrounds)
 js/export-pptx.js          PowerPoint export via PptxGenJS (loaded from a CDN on demand)
 js/font-download.js        "Download fonts" tab: font cards, .zip of the selected fonts (FONT_FILES)
+js/flow.js                 "Flow" tab: section order, quick-add buttons, step → section list, slide preview column
 js/example.js              Example lyrics
 js/app.js                  Entry point: options, render loop, draft saving, event wiring
 assets/images/             Source still backgrounds
@@ -221,9 +244,10 @@ Rendering pipeline — runs whenever an option changes (debounced):
 ```text
 render()                    app.js        read options, wait for fonts / background image
  └─ buildSlides()           slides.js     parseLyrics() + matchSections() → slide list
+                                          (parseFlow() + resolveFlow() reorder sections when a flow is set)
  └─ getBackground()         background.js draw the background once to a 1920×1080 JPEG (cached)
  └─ sizeSlides()            slides.js     computeLayout() + fitFontSize() for every slide
- └─ renderThumbnails()      app.js        createSlideElement() for each preview
+ └─ renderThumbnails()      app.js        createThumbnail() for each preview (+ renderFlowPreview() when the Flow tab is open)
 ```
 
 The presenter and the PowerPoint export reuse the computed `state.slides`, so all three outputs always match.
