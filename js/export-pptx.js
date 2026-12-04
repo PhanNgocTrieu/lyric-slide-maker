@@ -79,8 +79,29 @@ function loadScript(src) {
     });
 }
 
+/**
+ * Tăng tốc xuất .pptx: JSZip (nằm trong PptxGenJS) nhường luồng giữa mỗi file bằng setImmediate —
+ * nhưng chỉ kiểm tra lúc thư viện vừa nạp; trình duyệt không có setImmediate nên nó dùng setTimeout(0)
+ * (bị ép tối thiểu ~4ms) → ~10ms mỗi file, file .pptx ~150 file mất vài giây chỉ để chờ.
+ * Cài sẵn setImmediate nhanh (MessageChannel) TRƯỚC khi nạp thư viện. Đo: 150 file 1,6s → 0,03s.
+ */
+function installFastSetImmediate() {
+    if (typeof window.setImmediate === 'function' || typeof MessageChannel !== 'function') return;
+    const channel = new MessageChannel();
+    const queue = [];
+    channel.port1.onmessage = () => {
+        const task = queue.shift();
+        if (task) task();
+    };
+    window.setImmediate = (callback, ...args) => {
+        queue.push(() => callback(...args));
+        channel.port2.postMessage(0);
+    };
+}
+
 async function loadPptxLibrary() {
     if (window.PptxGenJS) return;
+    installFastSetImmediate();
     for (const url of PPTX_LIBRARY_URLS) {
         try {
             await loadScript(url);
@@ -397,13 +418,15 @@ function coverJpeg(image) {
 /**
  * Sửa file .pptx PptxGenJS vừa tạo (JSZip đi kèm PptxGenJS):
  *   1. Bỏ viewProps.xml (xem removeViewProps).
- *   2. Video nền (nếu có): videos = [{ video, slides: [số slide] }] — mỗi video lưu 1 file trong ppt/media,
+ *   2. Gộp ảnh trùng nhau (xem dedupeMedia).
+ *   3. Video nền (nếu có): videos = [{ video, slides: [số slide] }] — mỗi video lưu 1 file trong ppt/media,
  *      các slide dùng video đó cùng trỏ tới; video nằm dưới cùng, tắt tiếng, tự chạy khi vào slide và lặp liên tục.
  */
 async function finalizePptx(data, videos) {
     const zip = await JSZip.loadAsync(data);
 
     await removeViewProps(zip);
+    await dedupeMedia(zip);
 
     const used = videos.filter(({ slides }) => slides.length);
     if (used.length) {
@@ -463,6 +486,48 @@ async function removeViewProps(zip) {
     zip.file(relsPath, rels.replace(/<Relationship [^>]*Target="viewProps\.xml"\/>/, ''));
     const types = await zip.file('[Content_Types].xml').async('string');
     zip.file('[Content_Types].xml', types.replace(/<Override [^>]*PartName="\/ppt\/viewProps\.xml"[^>]*\/>/, ''));
+}
+
+/** Hai mảng byte giống hệt nhau. */
+function sameBytes(a, b) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return false;
+    }
+    return true;
+}
+
+/**
+ * PptxGenJS lưu ảnh nền / GIF riêng cho TỪNG slide (26 slide nền GIF 1MB → file 21MB, ghi rất lâu).
+ * Gộp các file ảnh giống hệt nhau trong ppt/media thành 1 file, sửa các quan hệ (.rels) trỏ về file giữ lại
+ * (nhiều slide cùng trỏ 1 file ảnh là hợp lệ — video nền cũng làm vậy).
+ * File ảnh được lưu không nén (STORE): JPEG / PNG / GIF đã nén sẵn, nén lại chỉ tốn thời gian.
+ */
+async function dedupeMedia(zip) {
+    const kept = []; // [{ path, bytes }]
+    const replaced = new Map(); // tên file bị bỏ → tên file giữ lại
+    const mediaPaths = Object.keys(zip.files).filter((name) => name.startsWith('ppt/media/') && !zip.files[name].dir);
+    for (const path of mediaPaths) {
+        const bytes = await zip.file(path).async('uint8array');
+        const same = kept.find((item) => sameBytes(item.bytes, bytes));
+        if (same) {
+            replaced.set(path.slice('ppt/media/'.length), same.path.slice('ppt/media/'.length));
+            zip.remove(path);
+        } else {
+            kept.push({ path, bytes });
+            zip.file(path, bytes, { compression: 'STORE' });
+        }
+    }
+    if (!replaced.size) return;
+
+    const relsFiles = Object.keys(zip.files).filter((name) => name.startsWith('ppt/') && name.endsWith('.rels') && !zip.files[name].dir);
+    for (const relsPath of relsFiles) {
+        const rels = await zip.file(relsPath).async('string');
+        const updated = rels.replace(/Target="([^"]*\/media\/)([^"]+)"/g, (match, folder, name) => (
+            replaced.has(name) ? `Target="${folder}${replaced.get(name)}"` : match
+        ));
+        if (updated !== rels) zip.file(relsPath, updated);
+    }
 }
 
 /** Cắt video cho phủ kín slide 16:9 (như CSS object-fit: cover), đơn vị 1/1000 %. */

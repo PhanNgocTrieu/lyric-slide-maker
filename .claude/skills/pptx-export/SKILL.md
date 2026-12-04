@@ -12,7 +12,11 @@ description: Kiến thức và cách kiểm tra phần xuất PowerPoint (.pptx)
 3. `buildPresentation(slides, options, embedVideo)` → `{ presentation, videoSlides }`. LAYOUT_WIDE 13.333×7.5 in.
    Cỡ chữ: `pt = px × 0.75`; tiếng Anh nhỏ hơn 2pt. Tên đoạn là ô chữ riêng. Mỗi đoạn là một PowerPoint section.
    Nền: ảnh JPEG làm `slide.background`; GIF là ảnh phủ kín + `addDimLayer`; video chỉ thêm `addDimLayer` (video chèn sau).
+   - **Tốc độ**: `loadPptxLibrary()` gọi `installFastSetImmediate()` TRƯỚC khi nạp thư viện. JSZip trong bundle chỉ kiểm tra
+     `setImmediate` lúc nạp; không có thì dùng `setTimeout(0)` (~10ms mỗi file → vài giây cho 1 file .pptx). Đừng bỏ.
 4. `presentation.write({ outputType: 'arraybuffer' })` → `finalizePptx()` sửa zip bằng JSZip:
+   - `dedupeMedia()`: PptxGenJS lưu ảnh nền / GIF riêng cho TỪNG slide → gộp file trùng trong `ppt/media`, sửa `.rels`
+     trỏ về file giữ lại; ảnh lưu STORE (không nén lại). 26 slide nền GIF: 21MB → 1MB.
    - `removeViewProps()`: xoá `ppt/viewProps.xml` + quan hệ + content type (PptxGenJS ghi zoom 136% và vị trí cuộn lệch).
    - Video (mỗi bài có thể có nền riêng): mỗi video khác nhau lưu **1 file** `ppt/media/bg-video-N.<ext>` (STORE, không nén)
      + `bg-video-N-poster.jpg`; `finalizePptx(data, [{ video, slides }])`. Mỗi slide có video thêm
