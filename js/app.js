@@ -10,6 +10,8 @@
      slides.js              danh sách slide, bố cục, cỡ chữ, dựng phần tử slide
      presenter.js           trình chiếu
      export-pptx.js         xuất PowerPoint
+     font-download.js       tab "Tải font"
+     flow.js                tab "Flow": thứ tự hát các đoạn
      example.js             lời ví dụ
      app.js                 (file này) */
 
@@ -58,6 +60,9 @@ function readOptions() {
         showLabel: checked('showLabel'),
         labLang: value('labLang'),
         colorLyrics: checked('colorLyrics'),
+        // Flow (tab Flow)
+        flow: value('flow'),
+        useFlow: checked('useFlow'),
         // Chữ
         fontName: value('font'),
         position: value('pos'),
@@ -146,26 +151,30 @@ function thumbnailTag(slide) {
     return tag(escapeHtml(slide.label.toUpperCase()) + (slide.repeated ? ' ↻' : ''));
 }
 
+/** Một ô slide thu nhỏ (bấm để trình chiếu từ slide đó). Dùng cho tab Xem trước và cột xem trước của tab Flow. */
+function createThumbnail(slide, index, options) {
+    const thumb = document.createElement('div');
+    thumb.className = 'thumb';
+    const color = sectionColor(slide.kind, false);
+    if (color) {
+        thumb.style.setProperty('--sc', color);      // vạch màu bên trái + nền nhãn
+        thumb.style.setProperty('--sct', '#141414'); // chữ nhãn
+    }
+    thumb.innerHTML = `<span class="num">${index + 1}</span>` + thumbnailTag(slide);
+    if (slide.fit === 'warn' || slide.fit === 'over') {
+        thumb.classList.add('fit-' + slide.fit);
+        thumb.insertAdjacentHTML('beforeend', `<span class="fitbadge">${slide.fit === 'over' ? '⛔' : '⚠'} ${Math.round(slide.fill * 100)}%</span>`);
+    }
+    thumb.appendChild(createSlideElement(slide, options));
+    thumb.onclick = () => openPresenter(index);
+    return thumb;
+}
+
 function renderThumbnails(slides, options) {
     const grid = $('grid');
     grid.innerHTML = '';
-    slides.forEach((slide, index) => {
-        const thumb = document.createElement('div');
-        thumb.className = 'thumb';
-        const color = sectionColor(slide.kind, false);
-        if (color) {
-            thumb.style.setProperty('--sc', color);      // vạch màu bên trái + nền nhãn
-            thumb.style.setProperty('--sct', '#141414'); // chữ nhãn
-        }
-        thumb.innerHTML = `<span class="num">${index + 1}</span>` + thumbnailTag(slide);
-        if (slide.fit === 'warn' || slide.fit === 'over') {
-            thumb.classList.add('fit-' + slide.fit);
-            thumb.insertAdjacentHTML('beforeend', `<span class="fitbadge">${slide.fit === 'over' ? '⛔' : '⚠'} ${Math.round(slide.fill * 100)}%</span>`);
-        }
-        thumb.appendChild(createSlideElement(slide, options));
-        thumb.onclick = () => openPresenter(index);
-        grid.appendChild(thumb);
-    });
+    slides.forEach((slide, index) => grid.appendChild(createThumbnail(slide, index, options)));
+    renderFlowPreview(options);
     $('empty').hidden = slides.length > 0;
     $('count').textContent = slides.length ? t('count', { n: slides.length }) : '';
 }
@@ -260,7 +269,7 @@ function renderFitWarnings(slides, options) {
 const DRAFT_STORAGE_KEY = 'lyricSlides.v1';
 /** id các ô được nhớ khi tải lại trang. */
 const SAVED_FIELDS = [
-    'title', 'titleEn', 'artist', 'lyrics', 'lyricsEn',
+    'title', 'titleEn', 'artist', 'lyrics', 'lyricsEn', 'flow', 'useFlow',
     'colorLyrics', 'per', 'repeat', 'chords', 'titleSlide', 'endBlank', 'showLabel', 'labLang',
     'font', 'pos', 'sizeMode', 'fontPx', 'scale', 'wrap', 'bold', 'upper', 'shadow', 'sameSize',
     'bgc', 'bg2', 'fgc', 'fgEn', 'grad', 'dim', 'pptVideo',
@@ -462,6 +471,7 @@ initPresenter();
 initSplitter();
 initDownloads();
 initFontDownload();
+initFlow();
 growTitleFields();
 highlightColorTheme();
 render();

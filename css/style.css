@@ -1082,3 +1082,272 @@ input[type=color] {
         grid-template-columns: 1fr
     }
 }
+
+/* Tab "Flow": thứ tự hát các đoạn */
+.flowdot {
+    margin-left: 6px;
+    color: var(--acc);
+    font-size: 10px;
+    vertical-align: middle
+}
+
+.flowdot[hidden] {
+    display: none
+}
+
+.flowintro {
+    margin: 0 0 14px;
+    max-width: 760px
+}
+
+/* Tab "Flow": cột xem trước ghim cố định bên phải, từ dưới thanh tiêu đề tới đáy màn hình;
+   slide cuộn riêng trong cột. Vùng chính chừa lề phải bằng độ rộng cột. */
+.app {
+    --flow-side-w: clamp(240px, 24vw, 360px)
+}
+
+.app.flowmode main {
+    padding-right: calc(var(--flow-side-w) + 24px)
+}
+
+.flowside {
+    position: fixed;
+    top: 64px;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    width: var(--flow-side-w);
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border-left: 1px solid var(--line)
+}
+
+.flowsidehead {
+    flex: none;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px
+}
+
+.flowsidehead .count {
+    color: var(--mut);
+    font-size: 12.5px
+}
+
+.flowgrid {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain
+}
+
+/* Slide giữ đúng tỉ lệ 16:9, không bị cột flex ép nhỏ lại */
+.flowgrid .thumb {
+    flex: none
+}
+
+/* Màn hình hẹp: bỏ ghim, cột xem trước nằm dưới nội dung flow, cao tối đa 70% màn hình */
+@media(max-width:1100px) {
+    .app.flowmode main {
+        padding-right: 24px
+    }
+
+    .flowside {
+        position: static;
+        width: auto;
+        max-height: 70dvh;
+        margin-top: 20px;
+        border: 1px solid var(--line);
+        border-radius: 10px
+    }
+}
+
+.flowinput {
+    width: 100%;
+    min-height: 72px;
+    resize: vertical;
+    font-size: 15px
+}
+
+.flowbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 8px 0 14px
+}
+
+.flowchips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap
+}
+
+.flowchip {
+    border-left: 4px solid var(--sc, var(--line))
+}
+
+.flowstatus {
+    margin: 16px 0 8px
+}
+
+.flowstatus.bad {
+    color: #ef4444
+}
+
+.flowsteps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px
+}
+
+.flowstep {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 14px;
+    min-width: 0
+}
+
+.flowstep.bad {
+    border-color: #ef4444
+}
+
+.flownum {
+    flex: none;
+    width: 22px;
+    color: var(--mut);
+    font-variant-numeric: tabular-nums;
+    text-align: right
+}
+
+.flowtok {
+    flex: none;
+    font-weight: 600
+}
+
+.flowarrow {
+    flex: none;
+    color: var(--mut)
+}
+
+.flowstep .tag {
+    flex: none;
+    background: var(--sc, #c9ced8);
+    color: #141414;
+    font: 600 11px/1 'Be Vietnam Pro', sans-serif;
+    padding: 4px 8px;
+    border-radius: 10px;
+    letter-spacing: .03em
+}
+
+.flowprev {
+    flex: 1;
+    min-width: 0;
+    color: var(--mut);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.flowcount {
+    flex: none;
+    margin-left: auto;
+    color: var(--mut);
+    font-size: 12.5px
+}
+
+.flowmiss {
+    color: #ef4444
+}
+
+/* Tab "Flow": bảng tên đoạn có thể ghi */
+.flowref {
+    margin: 0 0 14px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 14px
+}
+
+.flowref summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px
+}
+
+.flowref .hint {
+    margin: 8px 0 10px
+}
+
+.flowtablewrap {
+    position: relative;
+    overflow-y: auto;
+    overscroll-behavior: contain
+}
+
+.flowtable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px
+}
+
+.flowtable th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+    text-align: left;
+    color: var(--mut);
+    font-weight: 600;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--line)
+}
+
+.flowtable td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+    line-height: 1.9
+}
+
+.flowtable tr:last-child td {
+    border-bottom: none
+}
+
+.flowtable td:first-child {
+    white-space: nowrap
+}
+
+.flowtable .tag {
+    display: inline-block;
+    background: var(--sc, #c9ced8);
+    color: #141414;
+    font: 600 11px/1 'Be Vietnam Pro', sans-serif;
+    padding: 4px 8px;
+    border-radius: 10px;
+    letter-spacing: .03em
+}
+
+.flowtable code {
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 1px 6px;
+    font: 500 12.5px/1.4 'Be Vietnam Pro', sans-serif;
+    white-space: nowrap
+}
