@@ -7,7 +7,8 @@
                    (ô "Lời phía trên" / "Lời phía dưới": ngôn ngữ nào ở trên cũng được;
                                         tên biến vi/en giữ lại cho gọn, nghĩa là trên/dưới)
      label, kind   tên đoạn và loại đoạn;  repeated: điệp khúc tự lặp
-     sectionIndex  thứ tự đoạn (các slide cùng đoạn có cùng số; theo flow thì là thứ tự bước flow)
+     sectionIndex  thứ tự đoạn, đếm liên tục qua các bài (các slide cùng đoạn có cùng số; theo flow thì là thứ tự bước flow)
+     songIndex     bài (tab) của slide; slide đen cuối không có
    Sau khi tính bố cục (sizeSlides) có thêm:
      background, layout, bilingual, fontSize, fontSizeEn, noWrap, labelColor, lyricColor
 
@@ -34,10 +35,10 @@ const BASE_SIZE = { lyric: 84, title: 100, titleCompact: 64 }; // titleCompact: 
 const cleanTitle = (value) => value.split('\n').map((line) => line.trim()).filter(Boolean).join('\n');
 const titleOneLine = (title) => title.split('\n').join(' + ');
 
-/** Thông tin slide tựa đề. Không có commandText → tên bài;
-        có (dòng "title: A | B") → A tiếng Việt, B tiếng Anh. */
-function titleInfo(options, commandText) {
-    if (!commandText) return { title: options.title, titleEn: options.titleEn, artist: options.artist };
+/** Thông tin slide tựa đề. song: bài (tab) — { title, titleEn, artist }.
+        Không có commandText → tên bài; có (dòng "title: A | B") → A tiếng Việt, B tiếng Anh. */
+function titleInfo(song, commandText) {
+    if (!commandText) return { title: song.title, titleEn: song.titleEn, artist: song.artist };
     const [vi, en] = commandText.split('|').map((part) => part.trim());
     if (vi) return { title: vi, titleEn: en || '', artist: '' };
     return { title: en || '', titleEn: '', artist: '' };
@@ -105,35 +106,37 @@ function showPairingHint({ missing, unused }) {
     hint.style.color = 'var(--acc-txt)';
 }
 
-function buildSlides(options) {
-    const viAll = parseLyrics($('lyrics').value, options);
-    const enText = $('lyricsEn').value;
-    const enAll = enText.trim() ? parseLyrics(enText, options) : [];
+/** Slide của một bài (một tab). song: { title, titleEn, artist, lyrics, lyricsEn, flow } (tên đã làm sạch).
+        sectionStart: số thứ tự đoạn bắt đầu (để sectionIndex không trùng giữa các bài — .pptx tách section theo số này).
+        Trả về { slides, sectionCount, pairing, flow, sections } — bài đang mở dùng pairing / flow để hiện gợi ý. */
+function buildSongSlides(song, options, sectionStart) {
+    const viAll = parseLyrics(song.lyrics, options);
+    const enAll = song.lyricsEn.trim() ? parseLyrics(song.lyricsEn, options) : [];
     const pairing = pairEnglishSections(viAll, enAll);
-    showPairingHint(pairing);
 
-    // Thứ tự các đoạn: theo flow (tab Flow) nếu có, không thì theo thứ tự trong lời
-    const flowSteps = options.useFlow ? parseFlow(options.flow) : [];
+    // Thứ tự các đoạn: theo flow của bài nếu có, không thì theo thứ tự trong lời
+    const flowSteps = parseFlow(song.flow);
     const flow = flowSteps.length ? resolveFlow(flowSteps, viAll) : null;
     const sequence = flow
-        ? flow.filter((item) => item.section).map((item, i) => ({ section: item.section, flowItem: item, sectionIndex: i }))
-        : viAll.map((section, sectionIndex) => ({ section, sectionIndex }));
+        ? flow.filter((item) => item.section).map((item) => ({ section: item.section, flowItem: item }))
+        : viAll.map((section) => ({ section }));
 
     const slides = [];
 
-    // Tựa đề tự động ở đầu — bỏ qua nếu lời (hoặc flow) đã bắt đầu bằng "title"
+    // Tựa đề tự động ở đầu bài — bỏ qua nếu lời (hoặc flow) đã bắt đầu bằng "title"
     const startsWithTitle = sequence[0] && sequence[0].section.marker === 'title';
-    if (options.titleSlide && options.title && !startsWithTitle) {
-        slides.push({ type: 'title', title: titleInfo(options) });
+    if (options.titleSlide && song.title && !startsWithTitle) {
+        slides.push({ type: 'title', title: titleInfo(song) });
     }
 
-    const timesUsed = new Map(); // flow: đoạn hát lần thứ 2 trở đi được đánh dấu ↻
-    for (const { section, flowItem, sectionIndex } of sequence) {
+    const timesUsed = new Map(); // đoạn hát lần thứ 2 trở đi (theo flow) được đánh dấu ↻
+    sequence.forEach(({ section, flowItem }, position) => {
+        const sectionIndex = sectionStart + position;
         const slideCountBefore = slides.length;
         if (section.marker === 'empty') {
             slides.push({ type: 'empty' });
         } else if (section.marker === 'title') {
-            const info = titleInfo(options, section.text);
+            const info = titleInfo(song, section.text);
             if (info.title || info.titleEn) slides.push({ type: 'title', title: info });
         } else {
             const used = (timesUsed.get(section) || 0) + 1;
@@ -159,10 +162,32 @@ function buildSlides(options) {
             }
         }
         if (flowItem) flowItem.slideCount = slides.length - slideCountBefore;
-    }
-    showFlowSteps(flow, viAll);
+    });
+    return { slides, sectionCount: sequence.length, pairing, flow, sections: viAll };
+}
 
-    if (options.endBlank && slides.length) slides.push({ type: 'blank' });
+/** Slide của mọi bài theo thứ tự tab. Mỗi bài dùng thuộc tính riêng (song.opts);
+        mỗi slide có songIndex (bài của nó) và opts (thuộc tính của bài đó — dùng khi vẽ / xuất .pptx).
+        "Slide đen cuối bài" bật ở bài nào thì thêm 1 slide đen sau bài đó. */
+function buildSlides(options) {
+    const slides = [];
+    let sectionStart = 0;
+    options.songs.forEach((song, songIndex) => {
+        const result = buildSongSlides(song, song.opts, sectionStart);
+        sectionStart += result.sectionCount;
+        if (song.opts.endBlank && result.slides.length) result.slides.push({ type: 'blank' });
+        for (const slide of result.slides) {
+            slide.songIndex = songIndex;
+            slide.opts = song.opts;
+        }
+        slides.push(...result.slides);
+
+        // Gợi ý ghép lời 2 ngôn ngữ và danh sách bước flow: của bài đang mở
+        if (songIndex === options.activeSong) {
+            showPairingHint(result.pairing);
+            showFlowSteps(result.flow, result.sections);
+        }
+    });
     return slides;
 }
 
@@ -380,14 +405,27 @@ function sizeSlides(slides, options) {
 
 /* ---------- Dựng phần tử slide ---------- */
 
+/** Biến CSS của slide theo thuộc tính bài (màu chữ, font, đậm, viết hoa, đổ bóng) — gắn trên từng
+        phần tử .slide (và ô đo #meas trước khi đo một bài) để mỗi bài hiển thị theo thuộc tính riêng. */
+function applySlideVars(element, opts) {
+    element.style.setProperty('--fg', opts.textColor);
+    element.style.setProperty('--font', `'${opts.fontName}'`);
+    element.style.setProperty('--weight', opts.bold ? 700 : 500);
+    element.style.setProperty('--tt', opts.upper ? 'uppercase' : 'none');
+    element.style.setProperty('--shadow', opts.shadow ? '0 .25cqw 1.2cqw rgba(0,0,0,.65)' : 'none');
+}
+
 const verticalStyle = (area) => `top:${area.top}%;bottom:${100 - area.bottom}%`;
 
 /** Cỡ chữ theo chiều rộng slide (cqw) để thumbnail và trình chiếu cùng tỉ lệ với slide đo 1280px. */
 const fontSizeStyle = (px) => `font-size:${(px / 12.8).toFixed(3)}cqw`;
 
+/** options: tuỳ chọn chung — thuộc tính của chính slide (slide.opts, theo bài) được ưu tiên. */
 function createSlideElement(slide, options) {
+    const opts = slide.opts || options;
     const element = document.createElement('div');
     element.className = 'slide';
+    applySlideVars(element, opts);
     if (slide.type === 'blank') {
         element.classList.add('blank');
         return element;
@@ -402,7 +440,7 @@ function createSlideElement(slide, options) {
     else textParts = [linesHtml(slide.lines)];
 
     const textStyles = [fontSizeStyle(slide.fontSize) + (slide.lyricColor ? `;color:${slide.lyricColor}` : '')];
-    if (slide.bilingual) textStyles.push(fontSizeStyle(slide.fontSizeEn) + `;color:${options.textColorEn}`);
+    if (slide.bilingual) textStyles.push(fontSizeStyle(slide.fontSizeEn) + `;color:${opts.textColorEn}`);
 
     let html = '';
     if (layout.label) {

@@ -163,16 +163,18 @@ async function readClipboardImage() {
 /* ---------- Lưu / khôi phục ----------
    Chỉ nhớ ảnh có sẵn — ảnh tải lên / dán quá lớn để lưu vào localStorage. */
 
-function backgroundPickerSaveData() {
+/** Trạng thái nền { mode, byMode: { static, dynamic } } → dữ liệu lưu nháp (chỉ tên ảnh có sẵn). */
+function imageStateSaveData(image) {
     const presetName = (id) => (id && id.startsWith('p:') ? id.slice(2) : '');
     return {
-        bgMode: state.imageMode,
-        bgStatic: presetName(state.imageByMode.static),
-        bgDynamic: presetName(state.imageByMode.dynamic),
+        bgMode: image.mode,
+        bgStatic: presetName(image.byMode.static),
+        bgDynamic: presetName(image.byMode.dynamic),
     };
 }
 
-function restoreBackgroundPicker(saved) {
+/** Dữ liệu lưu nháp → trạng thái nền { mode, byMode }. */
+function imageStateFromSaved(saved) {
     // Nền có sẵn còn tồn tại và đúng chế độ (động hay tĩnh) thì mới dùng lại
     const presetIfValid = (name, wantAnimated) => {
         const id = 'p:' + name;
@@ -190,11 +192,11 @@ function restoreBackgroundPicker(saved) {
             bgStatic = saved.bgPreset;
         }
     }
-
-    state.imageByMode = {
-        static: presetIfValid(bgStatic, false),
-        dynamic: presetIfValid(bgDynamic, true),
+    return {
+        mode: bgMode === 'dynamic' ? 'dynamic' : 'static',
+        byMode: {
+            static: presetIfValid(bgStatic, false),
+            dynamic: presetIfValid(bgDynamic, true),
+        },
     };
-    state.imageMode = bgMode === 'dynamic' ? 'dynamic' : 'static';
-    state.imageId = state.imageByMode[state.imageMode];
 }

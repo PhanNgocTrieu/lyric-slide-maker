@@ -26,22 +26,6 @@ const FONT_SAMPLE_EN = 'Amazing grace, how sweet the sound';
 const selectedFonts = new Set();
 let fontSelectionTouched = false;
 
-/** Tab phía trên vùng xem trước: 'preview' | 'flow' | 'fonts'. */
-function setMainTab(tab) {
-    document.querySelectorAll('#mainTabs button').forEach((button) => {
-        const active = button.dataset.tab === tab;
-        button.classList.toggle('on', active);
-        button.setAttribute('aria-selected', active);
-    });
-    $('previewPane').hidden = tab !== 'preview';
-    $('previewInfo').hidden = tab !== 'preview';
-    $('flowPane').hidden = tab !== 'flow';
-    $('app').classList.toggle('flowmode', tab === 'flow'); // cột xem trước ghim bên phải (css)
-    $('fontsPane').hidden = tab !== 'fonts';
-    if (tab === 'fonts') renderFontList();
-    if (tab === 'flow') renderFlowPreview();
-}
-
 /** Vẽ danh sách thẻ font: tên, câu mẫu bằng chính font đó, ô chọn, nhãn "Đang dùng". */
 function renderFontList() {
     const current = $('font').value;
@@ -130,14 +114,10 @@ async function downloadSelectedFonts() {
 }
 
 function initFontDownload() {
-    document.querySelectorAll('#mainTabs button').forEach((button) => {
-        button.onclick = () => setMainTab(button.dataset.tab);
-    });
     $('fontsAll').onclick = () => selectAllFonts(true);
     $('fontsClear').onclick = () => selectAllFonts(false);
     $('btnFontsDl').onclick = downloadSelectedFonts;
     // Đổi font cho slide hoặc đổi ngôn ngữ → cập nhật nhãn "Đang dùng" / chữ trên thẻ
     $('font').addEventListener('input', () => { if (!$('fontsPane').hidden) renderFontList(); });
     document.addEventListener('langchange', () => { if (!$('fontsPane').hidden) renderFontList(); });
-    setMainTab('preview');
 }

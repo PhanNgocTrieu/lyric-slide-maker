@@ -14,7 +14,8 @@ description: Kiến thức và cách kiểm tra phần xuất PowerPoint (.pptx)
    Nền: ảnh JPEG làm `slide.background`; GIF là ảnh phủ kín + `addDimLayer`; video chỉ thêm `addDimLayer` (video chèn sau).
 4. `presentation.write({ outputType: 'arraybuffer' })` → `finalizePptx()` sửa zip bằng JSZip:
    - `removeViewProps()`: xoá `ppt/viewProps.xml` + quan hệ + content type (PptxGenJS ghi zoom 136% và vị trí cuộn lệch).
-   - Video: lưu **1 file** `ppt/media/bg-video.<ext>` (STORE, không nén) + `bg-video-poster.jpg`; mỗi slide có video thêm
+   - Video (mỗi bài có thể có nền riêng): mỗi video khác nhau lưu **1 file** `ppt/media/bg-video-N.<ext>` (STORE, không nén)
+     + `bg-video-N-poster.jpg`; `finalizePptx(data, [{ video, slides }])`. Mỗi slide có video thêm
      3 quan hệ (`rIdBgVideo`, `rIdBgMedia`, `rIdBgPoster`), `<p:pic>` (id 9000) là hình **đầu tiên** trong `spTree`
      (nằm dưới lớp làm tối và chữ), và `<p:timing>` "phát tự động + lặp đến khi dừng + tắt tiếng" (`videoTimingXml`).
 5. `saveFile()`. Tải font **không** còn đi kèm .pptx: tách sang tab "Tải font" (`js/font-download.js`, tải nhiều font thành 1 .zip).

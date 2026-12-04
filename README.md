@@ -13,6 +13,8 @@ No build step, no backend, no account — it is a static web page that runs enti
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Usage](#usage)
+  - [Layout](#layout)
+  - [Several songs](#several-songs)
   - [Writing lyrics](#writing-lyrics)
   - [Song flow](#song-flow)
   - [Bilingual slides](#bilingual-slides)
@@ -37,18 +39,18 @@ No build step, no backend, no account — it is a static web page that runs enti
 - **Automatic slide splitting** — choose 1, 2, 3, 4 or 6 lines per slide, or a whole section per slide. Lines are split evenly (5 lines at max 4 → 3 + 2, never 4 + 1).
 - **Section detection** — recognises Vietnamese and English section names (`ĐK`, `Lời 1`, `Phiên khúc`, `[Chorus]`, `Verse 2:`, `(Bridge)`…) and shows them at the top of each slide in English, Vietnamese or both, with one colour per section type.
 - **Chorus auto-repeat** — write `ĐK` / `Chorus` alone on a line and the chorus lyrics are inserted again.
-- **Chord removal** — chord-only lines (`C  G  Am  F`) and inline chords (`Hello [Am]world`) are stripped.
+- **Remove chords button** — 🎸 *Remove chords* (above the lyrics box) cleans the pasted lyrics in place: chord-only lines (`C  G  Am  F`), bracketed chords (`Hello [Am]world`), chords between words (`vang Fm đón mừng Db đêm`), chords stuck to punctuation (`Ab.Tiếng`) or to a word (`Abca` → `ca`, `Fmchế` → `chế`), chords inside a hyphenated word (`Jê-Db sus` → `Jê-sus`). Words that look like chords (`A` in English, `Em` in Vietnamese) are kept unless the line clearly has chords. Shows how many were removed, with **Undo**.
 - **Double-spaced lyrics fix** — lyrics copied from websites with a blank line between every line are detected and cleaned up.
 - **Bilingual slides** — the *above-line* lyrics fill the top half and the *below-line* lyrics the bottom half, matched by section name rather than order. Either language can go on top (e.g. English above, Vietnamese below).
-- **Mashups** — multi-line titles and `title` commands to insert a title slide for each song.
+- **Several songs at once** — one tab per song (+ to add, press-and-hold to drag into a new order); slides follow the tab order. Each song has its own **slide properties** (lines per slide, font, colours, background — e.g. song 1 on a blue background, song 2 on an image). `title` commands inside one lyrics box still work too.
 - **Text options** — font (9 choices, all with full Vietnamese support: Be Vietnam Pro, Montserrat, Roboto Condensed, Noto Serif, Nunito, Oswald, Playfair Display, Dancing Script, Arial), bold, uppercase, shadow and position: centre, top (always below the section name) or bottom (for livestream overlays).
 - **Two font-size modes** — *Auto fit* shrinks text to fit each slide (maximum size, uniform size, line-break preference); *Fixed (px)* uses one size on every slide, always wraps long lines, limits slides to 3 lines (bilingual) / 4 lines, and warns when a slide is almost full or overflowing.
 - **Smart line breaks** — long lines wrap onto balanced lines, preferring breaks after commas, instead of shrinking the whole slide.
 - **Backgrounds** — colour themes and gradients, plus a **Static** mode (still images) and a **Dynamic** mode (animated GIFs and looping MP4 / WebM videos).
 - **Full-screen presenter** with keyboard, click and swipe controls and a black-screen toggle.
 - **PowerPoint export** with real text boxes, one PowerPoint *section* per song section, and embedded looping video backgrounds.
-- **Flow tab** — write the order the sections are sung (`Verse 1 -> Chorus -> Chorus`); slides follow that order, reusing each section's lyrics, so a repeated chorus is written only once.
-- **Download fonts tab** — next to *Preview*: preview every font with Vietnamese and English sample text, tick one or more and download them as one `.zip` (Regular + Bold `.ttf`, OFL licence, install steps).
+- **Song flow** — each song can have a flow (turn on **Use flow**), the order the sections are sung (`Verse 1 -> Chorus -> Chorus`); slides follow that order, reusing each section's lyrics, so a repeated chorus is written only once.
+- **Download fonts** — from the left bar: preview every font with Vietnamese and English sample text, tick one or more and download them as one `.zip` (Regular + Bold `.ttf`, OFL licence, install steps).
 - **Interface in English or Vietnamese**, light or dark mode.
 - **Drafts are saved automatically** in the browser (`localStorage`).
 
@@ -68,6 +70,25 @@ No build step, no backend, no account — it is a static web page that runs enti
 Requirements: a modern browser. An internet connection is needed only for Google Fonts and, when exporting, the PptxGenJS library from a CDN.
 
 ## Usage
+
+### Layout
+
+The page has three columns:
+
+| Column | Content |
+|---|---|
+| **Left** (fixed) | Navigation: ✏️ **Lyrics** (the editor, default) · ▦ **Slides** (every slide in a grid in the middle; the right column is hidden) · 🔤 **Fonts** (download fonts) · ❓ **Help** (section names, flow syntax, several songs, bilingual slides) |
+| **Middle** | The selected page. The editor has one **tab per song** (title, artist, lyrics above / below, flow), then the *Split*, *Text* and *Background* option cards. |
+| **Right** (fixed) | The live preview: slides top to bottom with their own scroll bar, a name row between songs. Drag the bar on its left edge to resize it (double-click to reset). Click a slide to present from it. |
+
+### Several songs
+
+Click **+ Add song** to add a tab. Each song card has two tabs:
+
+- **Slide content** — title, flow, then the lyrics. The **Bilingual** switch shows the *below-line* title and lyrics; off, there is one **Lyrics** box (below-line text is kept but ignored).
+- **Slide properties** — the *Split*, *Text* and *Background* settings **for this song only**. A new song copies the properties of the open song; **Apply to all songs** copies them to every song.
+
+Slides are made **in tab order** (song 1 → song 2 → …), each with its own title slide and, when *Black slide after song* is on for that song, a black slide after it. In PowerPoint each different background video is embedded once and shared by the slides that use it. Press and hold a tab for a moment, then drag it to reorder; × removes a song (asks first if it has content). The songs, their order and the open tab are saved with the draft. Drafts from before this change open as one song.
 
 ### Writing lyrics
 
@@ -115,7 +136,7 @@ For multiple song titles on the title slide, press **Enter** in the title field 
 
 ### Song flow
 
-Open the **Flow** tab (above the preview) and write the order the sections are sung. Each section's lyrics are written once in the lyrics box; the flow decides which slides are made and in what order.
+Write the order the sections are sung in the **Flow** box of the song (between the title and the lyrics; turn on **Use flow** first). Each section's lyrics are written once in the lyrics box; the flow decides which slides are made and in what order. Every song has its own flow, which only looks in that song's lyrics.
 
 ```text
 Câu 1 (verse 1) -> ĐK -> ĐK
@@ -123,19 +144,28 @@ Câu 1 (verse 1) -> ĐK -> ĐK
 
 With the lyrics `Câu 1` + `Điệp khúc` this makes the Verse 1 slides followed by the Chorus slides twice (the second time marked ↻).
 
-- Steps are separated by `->`, `→`, `>`, `,`, `;` or new lines.
+- Steps are separated by `->`, `→`, `>`, `-` (also `–` / `—`), `,`, `;` or new lines — e.g. `Verse 1 - Chorus - Verse 2`. Hyphenated section names such as `Pre-chorus` stay whole.
+- The **Use flow** switch (per song) turns the flow on or off. Off, slides follow the order of the lyrics box; the flow text is kept for later. Old drafts with a flow open with the switch on.
 - Each step is a section name, written the same way as in the lyrics (`Câu 1`, `Lời 2`, `Verse 1`, `ĐK`, `Điệp khúc`, `Chorus`, `Bridge`…). Vietnamese and English names are interchangeable — `Câu 1` matches `Verse 1`. Text in brackets is ignored when the part before it is a section name.
 - A step without a number (`ĐK`) uses the first section of that type; `Câu 2` needs a `Câu 2` / `Verse 2` in the lyrics.
 - `ĐK x2` repeats a step; `title` / `empty` insert a title slide / empty slide.
-- The **Section names you can use** table in the Flow tab lists every accepted name per section type (built from the same keyword list the lyrics parser uses). Other abbreviations such as `L1`, `V1` or `C` are not recognised.
-- Steps that match no section are shown in red in the Flow tab and skipped.
-- Click a section button to append it, or **Use lyrics order** to start from the order of the lyrics box. Untick **Build slides from the flow** or clear the flow to go back to the lyrics order. A dot on the tab shows the flow is in use.
+- The **Section names you can use** table (**Help** page, or the *Section names* link next to the Flow box) lists every accepted name per section type (built from the same keyword list the lyrics parser uses). Other abbreviations such as `L1`, `V1` or `C` are not recognised.
+- Steps that match no section are shown in red under the Flow box and skipped.
+- Click a section button to append it, or **Use lyrics order** to start from the order of the lyrics box. Clear the flow to go back to the lyrics order. A 🔀 on the song tab shows the song has a flow.
 - The below-line lyrics follow the same flow automatically.
-- While the Flow tab is open, a preview column is pinned to the right edge of the window (from under the header to the bottom) and shows the slides top to bottom with its own scroll bar, so you can edit the flow and see the result at the same time. On screens narrower than 1100px it sits below the flow instead. Click a slide to present from it.
+- **Several songs in one lyrics box.** (Using one tab per song is simpler.) When the lyrics are split into songs by `title` lines, each step looks for its section in the *current song*, so `Verse 1` after `title: Song B` means Song B's Verse 1, not Song A's.
+  - `title: Song name` switches to the song with that title (a partial name is enough) and adds its title slide.
+  - `title` without a name switches to the next song (or is the title slide of the current song if nothing of it has been sung yet).
+  - `Bài 2` / `Song 2` switches to song 2 without a title slide.
+  - The quick-add buttons are grouped by song and insert the switch step for you. Each step shows which song its lyrics come from; a step that had to take a section from another song is marked with a warning.
+
+  ```text
+  Verse 1 -> Chorus -> title: Song B -> Verse 1 -> Chorus -> Chorus
+  ```
 
 ### Bilingual slides
 
-Paste the lyrics for the top half into **Above-line lyrics** and the second language into **Below-line lyrics**. Either language can go on top — e.g. English above and Vietnamese below when a song is sung that way. Sections are paired **by name**, not by order:
+Turn on the **Bilingual** switch of the song, then paste the lyrics for the top half into **Above-line lyrics** and the second language into **Below-line lyrics**. Either language can go on top — e.g. English above and Vietnamese below when a song is sung that way. Sections are paired **by name**, not by order:
 
 - `Lời 1` / `Phiên khúc 1` ↔ `Verse 1`, `ĐK` ↔ `Chorus`, `Cầu nối` ↔ `Bridge`, and so on.
 - A chorus repeated several times in the above-line box only needs to be written once in the below-line box.
@@ -172,14 +202,14 @@ Click **Present** or any slide thumbnail.
 
 ### Exporting to PowerPoint
 
-Click **Download PowerPoint**. The `.pptx` uses the same layout, font sizes and backgrounds as the preview, in 16:9 widescreen.
+Click **Download PowerPoint**. The file is named `worship_<YYYYMMDD>.pptx` after the day it is exported (e.g. `worship_20261205.pptx`; the browser adds `(1)`, `(2)`… if you export again the same day). It uses the same layout, font sizes and backgrounds as the preview, in 16:9 widescreen.
 
 - Text stays editable in PowerPoint; section names are separate coloured text boxes.
 - Slides are grouped into PowerPoint sections (`Verse 1`, `Chorus`, `Chorus (2)`…).
 - Animated GIF backgrounds are placed behind the text and animate during the slideshow.
 - MP4 / MOV video backgrounds are embedded **once** and shared by every slide; they autoplay, loop and are muted in the slideshow, and restart on each slide. WebM cannot play in PowerPoint, so a still frame is used. Embedding needs the page served over http (`run.sh`); from `file://` a still frame is used.
 - WPS Office may hide text over a playing video — untick **Embed video in PowerPoint** when presenting with WPS.
-- PowerPoint uses fonts installed on the presenting computer. Open the **Download fonts** tab (above the preview) to download the fonts you need as a `.zip` (Regular + Bold `.ttf` from `assets/fonts/`, OFL licence, install steps). The font in use is ticked by default; **Arial** needs no download. Downloading needs the page served over http (`run.sh`).
+- PowerPoint uses fonts installed on the presenting computer. Open **Fonts** in the left bar to download the fonts you need as a `.zip` (Regular + Bold `.ttf` from `assets/fonts/`, OFL licence, install steps). The font in use is ticked by default; **Arial** needs no download. Downloading needs the page served over http (`run.sh`).
 
 ## Adding preset backgrounds
 
@@ -220,7 +250,8 @@ js/slides.js               Slide list, layout (computeLayout), font fitting, sli
 js/presenter.js            Full-screen presenter (persistent video layer for video backgrounds)
 js/export-pptx.js          PowerPoint export via PptxGenJS (loaded from a CDN on demand)
 js/font-download.js        "Download fonts" tab: font cards, .zip of the selected fonts (FONT_FILES)
-js/flow.js                 "Flow" tab: section order, quick-add buttons, step → section list, slide preview column
+js/flow.js                 Flow of the open song: quick-add buttons, step → section list; section-name table (Help)
+js/songs.js                Song tabs: add / remove / select / press-and-hold drag to reorder, draft migration
 js/example.js              Example lyrics
 js/app.js                  Entry point: options, render loop, draft saving, event wiring
 assets/images/             Source still backgrounds
@@ -243,11 +274,11 @@ Rendering pipeline — runs whenever an option changes (debounced):
 
 ```text
 render()                    app.js        read options, wait for fonts / background image
- └─ buildSlides()           slides.js     parseLyrics() + matchSections() → slide list
-                                          (parseFlow() + resolveFlow() reorder sections when a flow is set)
+ └─ buildSlides()           slides.js     buildSongSlides() for each song tab, in order:
+                                          parseLyrics() + matchSections(), parseFlow() + resolveFlow()
  └─ getBackground()         background.js draw the background once to a 1920×1080 JPEG (cached)
  └─ sizeSlides()            slides.js     computeLayout() + fitFontSize() for every slide
- └─ renderThumbnails()      app.js        createThumbnail() for each preview (+ renderFlowPreview() when the Flow tab is open)
+ └─ renderThumbnails()      app.js        createThumbnail() for each slide, songSeparator() between songs
 ```
 
 The presenter and the PowerPoint export reuse the computed `state.slides`, so all three outputs always match.

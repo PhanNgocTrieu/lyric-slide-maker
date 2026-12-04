@@ -10,8 +10,9 @@
      slides.js              danh sách slide, bố cục, cỡ chữ, dựng phần tử slide
      presenter.js           trình chiếu
      export-pptx.js         xuất PowerPoint
-     font-download.js       tab "Tải font"
-     flow.js                tab "Flow": thứ tự hát các đoạn
+     font-download.js       mục "Tải font"
+     flow.js                flow (thứ tự hát) của bài đang mở, bảng tên đoạn
+     songs.js               tab bài hát: thêm / xoá / kéo đổi thứ tự
      example.js             lời ví dụ
      app.js                 (file này) */
 
@@ -20,54 +21,55 @@ const state = {
     imageMode: 'static',                      // 'static' | 'dynamic'
     imageId: '',                              // ảnh nền đang dùng ('' = không ảnh)
     imageByMode: { static: '', dynamic: '' }, // ảnh đã chọn của từng chế độ
+    songs: [],                                // các bài (tab), xem songs.js
+    activeSong: 0,                            // tab bài đang mở
+    view: 'editor',                           // mục đang mở: 'editor' | 'slides' | 'fonts' | 'help'
+    songPanel: 'content',                     // phần đang mở trong khung bài: 'content' | 'props'
 };
 
 /* ---------- Tuỳ chọn ---------- */
 
 /** Chế độ "Cố định (px)": số dòng tối đa mỗi slide (3 khi song ngữ, 4 khi 1 ngôn ngữ). */
-const isBilingualInput = () => $('lyricsEn').value.trim() !== '';
-const fixedMaxLines = () => (isBilingualInput() ? FIXED_MAX_LINES.bilingual : FIXED_MAX_LINES.single);
+const isBilingualInput = () => $('bilingual').checked; // bài đang mở
+const maxLinesFor = (bilingual) => (bilingual ? FIXED_MAX_LINES.bilingual : FIXED_MAX_LINES.single);
+const fixedMaxLines = () => maxLinesFor(isBilingualInput());
 const FONT_PX_RANGE = { min: 24, max: 140, fallback: 72 };
 
-function readFontPx() {
-    const px = Math.round(+$('fontPx').value);
+function parseFontPx(value) {
+    const px = Math.round(+value);
     if (!Number.isFinite(px) || px <= 0) return FONT_PX_RANGE.fallback;
     return Math.max(FONT_PX_RANGE.min, Math.min(FONT_PX_RANGE.max, px));
 }
+const readFontPx = () => parseFontPx($('fontPx').value);
 
-function readLinesPerSlide(sizeMode) {
-    const per = +$('per').value; // 0 = cả đoạn
+function linesPerSlide(per, sizeMode, bilingual) {
+    // per: 0 = cả đoạn
     if (sizeMode !== 'fixed') return per;
-    const cap = fixedMaxLines();
+    const cap = maxLinesFor(bilingual);
     return per === 0 || per > cap ? cap : per;
 }
 
-function readOptions() {
-    const value = (id) => $(id).value;
-    const checked = (id) => $(id).checked;
+/** Tuỳ chọn tạo slide của một bài, từ thuộc tính riêng của bài (song.props). */
+function songOptions(song) {
+    const fields = song.props.fields;
+    const value = (id) => String(fields[id] ?? '');
+    const checked = (id) => !!fields[id];
     const sizeMode = value('sizeMode') === 'fixed' ? 'fixed' : 'auto';
+    const image = song.props.image;
     return {
-        // Bài hát
-        title: cleanTitle(value('title')),
-        titleEn: cleanTitle(value('titleEn')),
-        artist: value('artist').trim(),
         // Chia slide
-        linesPerSlide: readLinesPerSlide(sizeMode),
+        linesPerSlide: linesPerSlide(+value('per'), sizeMode, song.bilingual),
         repeat: checked('repeat'),
-        chords: checked('chords'),
         titleSlide: checked('titleSlide'),
         endBlank: checked('endBlank'),
         showLabel: checked('showLabel'),
-        labLang: value('labLang'),
+        labLang: value('labLang') || 'en',
         colorLyrics: checked('colorLyrics'),
-        // Flow (tab Flow)
-        flow: value('flow'),
-        useFlow: checked('useFlow'),
         // Chữ
         fontName: value('font'),
         position: value('pos'),
         sizeMode,
-        fontPx: readFontPx(),
+        fontPx: parseFontPx(value('fontPx')),
         scale: +value('scale'),
         wrap: value('wrap'),
         bold: checked('bold'),
@@ -82,17 +84,38 @@ function readOptions() {
         gradient: checked('grad'),
         dim: +value('dim'),
         pptVideo: checked('pptVideo'),
+        imageId: image.byMode[image.mode] || '',
     };
 }
 
-/** Biến CSS dùng chung cho mọi slide (màu chữ, font, đậm, viết hoa, đổ bóng). */
+/** Tuỳ chọn để tạo slide: songs = các bài (mỗi bài có .opts riêng);
+        các khoá còn lại là tuỳ chọn của bài đang mở (cho phần giao diện: nhãn, cảnh báo cỡ chữ…). */
+function readOptions() {
+    storeActiveSong();
+    const songs = state.songs.map((song) => ({
+        title: cleanTitle(song.title),
+        // 1 ngôn ngữ: bỏ qua tên / lời phía dưới (vẫn giữ trong bài, bật lại song ngữ là có)
+        titleEn: song.bilingual ? cleanTitle(song.titleEn) : '',
+        artist: song.artist.trim(),
+        lyrics: song.lyrics,
+        lyricsEn: song.bilingual ? song.lyricsEn : '',
+        // Tắt "Dùng flow": bỏ qua flow (vẫn giữ chữ trong ô flow)
+        flow: song.useFlow ? song.flow : '',
+        bilingual: song.bilingual,
+        opts: songOptions(song),
+    }));
+    return {
+        ...songs[state.activeSong].opts,
+        songs,
+        activeSong: state.activeSong,
+        // Tên các bài, mỗi bài 1 dòng (tên file .pptx)
+        title: songs.map((song) => song.title.split('\n')[0]).filter(Boolean).join('\n'),
+    };
+}
+
+/** Số hiện cạnh các thanh kéo của bài đang mở. (Biến CSS của slide — màu chữ, font… — gắn trên
+        từng slide theo bài của nó: applySlideVars trong slides.js.) */
 function applyCssVariables(options) {
-    const root = document.documentElement.style;
-    root.setProperty('--fg', options.textColor);
-    root.setProperty('--font', `'${options.fontName}'`);
-    root.setProperty('--weight', options.bold ? 700 : 500);
-    root.setProperty('--tt', options.upper ? 'uppercase' : 'none');
-    root.setProperty('--shadow', options.shadow ? '0 .25cqw 1.2cqw rgba(0,0,0,.65)' : 'none');
     $('scaleVal').textContent = options.scale + '%';
     $('fontPxVal').textContent = t('fontPxVal', { px: options.fontPx, pt: Math.max(8, Math.round(options.fontPx * 0.75)) });
     $('dimVal').textContent = options.dim + '%';
@@ -108,27 +131,37 @@ async function render() {
     const options = readOptions();
     applyCssVariables(options);
 
-    // Chờ font và ảnh nền nạp xong thì đo chữ mới đúng
-    try {
-        await document.fonts.load(`${options.bold ? 700 : 500} 64px '${options.fontName}'`);
-    } catch (err) { /* font lỗi thì đo bằng font dự phòng */ }
-    const bgSpec = {
-        bgColor: options.bgColor,
-        bgColor2: options.bgColor2,
-        gradient: options.gradient,
-        dim: options.dim,
-        imageId: state.imageId,
-    };
-    if (bgSpec.imageId && IMAGES.has(bgSpec.imageId)) await loadImage(bgSpec.imageId).catch(() => {});
+    // Chờ font và ảnh nền của mọi bài nạp xong thì đo chữ mới đúng
+    const fonts = new Set(options.songs.map(({ opts }) => `${opts.bold ? 700 : 500} 64px '${opts.fontName}'`));
+    const images = new Set(options.songs.map(({ opts }) => opts.imageId).filter((id) => id && IMAGES.has(id)));
+    await Promise.all([
+        ...[...fonts].map((font) => document.fonts.load(font).catch(() => {})),
+        ...[...images].map((id) => loadImage(id).catch(() => {})),
+    ]);
     if (token !== renderToken) return; // đã có lần vẽ mới hơn trong lúc chờ
 
     const slides = buildSlides(options);
-    const withBackground = slides.filter((slide) => slide.type !== 'blank');
-    const background = withBackground.length ? getBackground(bgSpec) : null;
-    for (const slide of withBackground) slide.background = background;
-    syncBackgroundCss(background ? [background] : []);
 
-    sizeSlides(slides, options);
+    // Nền: mỗi bài một nền (bài cùng thuộc tính nền dùng chung — getBackground có cache)
+    const backgrounds = options.songs.map(({ opts }) => getBackground({
+        bgColor: opts.bgColor,
+        bgColor2: opts.bgColor2,
+        gradient: opts.gradient,
+        dim: opts.dim,
+        imageId: opts.imageId,
+    }));
+    for (const slide of slides) {
+        if (slide.type !== 'blank') slide.background = backgrounds[slide.songIndex];
+    }
+    syncBackgroundCss([...new Set(slides.map((slide) => slide.background).filter(Boolean))]);
+
+    // Đo cỡ chữ theo từng bài (font, cỡ, vị trí… của bài đó)
+    options.songs.forEach((song, songIndex) => {
+        const songSlides = slides.filter((slide) => slide.songIndex === songIndex);
+        if (!songSlides.length) return;
+        applySlideVars($('meas'), song.opts);
+        sizeSlides(songSlides, song.opts);
+    });
     state.slides = slides;
     renderThumbnails(slides, options);
     renderFitWarnings(slides, options);
@@ -170,11 +203,31 @@ function createThumbnail(slide, index, options) {
     return thumb;
 }
 
+/** Dòng ngăn giữa các bài trong vùng xem trước: "2 · Tên bài". */
+function songSeparator(options, songIndex) {
+    const element = document.createElement('div');
+    element.className = 'songsep';
+    const song = options.songs[songIndex];
+    element.innerHTML = `<span class="songnum">${songIndex + 1}</span>${escapeHtml(songTabName(song, songIndex))}`;
+    element.onclick = () => {
+        setView('editor');
+        selectSong(songIndex);
+    };
+    return element;
+}
+
 function renderThumbnails(slides, options) {
     const grid = $('grid');
     grid.innerHTML = '';
-    slides.forEach((slide, index) => grid.appendChild(createThumbnail(slide, index, options)));
-    renderFlowPreview(options);
+    const manySongs = options.songs.length > 1;
+    let lastSong = -1;
+    slides.forEach((slide, index) => {
+        if (manySongs && slide.songIndex !== undefined && slide.songIndex !== lastSong) {
+            lastSong = slide.songIndex;
+            grid.appendChild(songSeparator(options, slide.songIndex));
+        }
+        grid.appendChild(createThumbnail(slide, index, options));
+    });
     $('empty').hidden = slides.length > 0;
     $('count').textContent = slides.length ? t('count', { n: slides.length }) : '';
 }
@@ -223,12 +276,22 @@ function setFontPx(px, fromField) {
 function renderFitWarnings(slides, options) {
     const box = $('fitWarn');
     const summary = $('fitSum');
-    const lyricSlides = [];
-    slides.forEach((slide, index) => { if (slide.type === 'lyric') lyricSlides.push({ slide, number: index + 1 }); });
 
+    // Tóm tắt ở cột xem trước: mọi bài
+    const countFit = (fit) => slides.filter((slide) => slide.fit === fit).length;
+    const overAll = countFit('over');
+    const warnAll = countFit('warn');
+    summary.hidden = !overAll && !warnAll;
+    summary.classList.toggle('over', overAll > 0);
+    summary.textContent = overAll ? t('fitSumOver', { n: overAll }) : t('fitSumWarn', { n: warnAll });
+
+    // Khung cảnh báo + gợi ý cỡ (trong Thuộc tính slide): bài đang mở
+    const lyricSlides = [];
+    slides.forEach((slide, index) => {
+        if (slide.type === 'lyric' && slide.songIndex === options.activeSong) lyricSlides.push({ slide, number: index + 1 });
+    });
     if (options.sizeMode !== 'fixed' || !lyricSlides.length) {
         box.hidden = true;
-        summary.hidden = true;
         $('fixedHint').querySelector('.fitmax')?.remove();
         return;
     }
@@ -244,10 +307,6 @@ function renderFitWarnings(slides, options) {
     box.hidden = !messages.length;
     box.classList.toggle('over', over.length > 0);
     box.textContent = messages.join(' ');
-
-    summary.hidden = !over.length && !warn.length;
-    summary.classList.toggle('over', over.length > 0);
-    summary.textContent = over.length ? t('fitSumOver', { n: over.length }) : t('fitSumWarn', { n: warn.length });
 
     // Gợi ý cỡ lớn nhất mà mọi slide còn vừa (bấm để dùng)
     const maxFit = Math.max(FONT_PX_RANGE.min, Math.min(FONT_PX_RANGE.max, ...lyricSlides.map(({ slide }) => slide.maxFit)));
@@ -267,38 +326,27 @@ function renderFitWarnings(slides, options) {
 /* ---------- Lưu bản nháp (localStorage) ---------- */
 
 const DRAFT_STORAGE_KEY = 'lyricSlides.v1';
-/** id các ô được nhớ khi tải lại trang. */
-const SAVED_FIELDS = [
-    'title', 'titleEn', 'artist', 'lyrics', 'lyricsEn', 'flow', 'useFlow',
-    'colorLyrics', 'per', 'repeat', 'chords', 'titleSlide', 'endBlank', 'showLabel', 'labLang',
-    'font', 'pos', 'sizeMode', 'fontPx', 'scale', 'wrap', 'bold', 'upper', 'shadow', 'sameSize',
-    'bgc', 'bg2', 'fgc', 'fgEn', 'grad', 'dim', 'pptVideo',
-];
+/* Bản nháp: { songs: [bài + thuộc tính riêng — xem serializeSongs], activeSong, songPanel }. */
 
 function saveDraft() {
     try {
-        const data = {};
-        for (const id of SAVED_FIELDS) {
-            const field = $(id);
-            data[id] = field.type === 'checkbox' ? field.checked : field.value;
-        }
-        Object.assign(data, backgroundPickerSaveData());
+        const data = {
+            songs: serializeSongs(),
+            activeSong: state.activeSong,
+            songPanel: state.songPanel,
+        };
         localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(data));
     } catch (err) { /* localStorage đầy hoặc bị chặn */ }
 }
 
+/** defaultProps: thuộc tính đang có trên các ô tuỳ chọn (giá trị mặc định trong index.html). */
 function restoreDraft() {
+    const defaultProps = readPropsFromDom();
     try {
-        const data = JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY) || 'null');
-        if (!data) return;
-        for (const id of SAVED_FIELDS) {
-            if (!(id in data)) continue;
-            const field = $(id);
-            if (field.type === 'checkbox') field.checked = data[id];
-            else field.value = data[id];
-        }
-        restoreBackgroundPicker(data);
-    } catch (err) { /* bản lưu hỏng — bỏ qua */ }
+        restoreSongs(JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY) || 'null'), defaultProps);
+    } catch (err) {
+        restoreSongs(null, defaultProps); // bản lưu hỏng — bắt đầu lại
+    }
 }
 
 /* ---------- Ô nhập & nút ---------- */
@@ -324,12 +372,65 @@ function applyColorTheme(button) {
 }
 
 /** Ô tên bài tự giãn theo số dòng. */
+/** Ô tên bài cao vừa nội dung. Ô đang ẩn (tab Thuộc tính, mục khác, tắt song ngữ) thì bỏ qua —
+        đo lúc ẩn được 0px làm ô bị bẹp; ô hiện lại thì gọi lại hàm này. */
 function growTitleFields() {
     for (const id of ['title', 'titleEn']) {
         const field = $(id);
+        if (!field.getClientRects().length) continue;
         field.style.height = 'auto';
         field.style.height = field.scrollHeight + 2 + 'px';
     }
+}
+
+/* ---------- Nút "Xoá hợp âm" ----------
+   Làm sạch chữ ngay trong ô lời của bài đang mở (cả ô phía dưới khi bật song ngữ), rồi cho hoàn tác. */
+
+/** Chữ trước khi xoá hợp âm (để hoàn tác): { song, values: { id ô: chữ cũ } } — null khi không còn hoàn tác được. */
+let chordUndo = null;
+
+function setChordStatus(html) {
+    const status = $('chordStatus');
+    status.hidden = !html;
+    status.innerHTML = html || '';
+}
+
+function stripChordsInLyrics() {
+    const ids = $('bilingual').checked ? ['lyrics', 'lyricsEn'] : ['lyrics'];
+    const values = {};
+    let removed = 0;
+    for (const id of ids) {
+        const result = stripChordsFromText($(id).value);
+        if (!result.removed) continue;
+        values[id] = $(id).value;
+        $(id).value = result.text;
+        removed += result.removed;
+    }
+    if (!removed) {
+        chordUndo = null;
+        setChordStatus(t('chordsNone'));
+        return;
+    }
+    chordUndo = { song: state.activeSong, values };
+    setChordStatus(`${t('chordsRemoved', { n: removed })} · <a href="#" class="lnk">${t('chordsUndo')}</a>`);
+    $('chordStatus').querySelector('a').onclick = undoStripChords;
+    render();
+}
+
+function undoStripChords(event) {
+    event.preventDefault();
+    if (!chordUndo || chordUndo.song !== state.activeSong) return;
+    for (const [id, value] of Object.entries(chordUndo.values)) $(id).value = value;
+    chordUndo = null;
+    setChordStatus('');
+    render();
+}
+
+/** Gõ tiếp vào ô lời hoặc đổi bài → không hoàn tác nữa (tránh ghi đè chữ mới). */
+function clearChordUndo() {
+    if (!chordUndo && $('chordStatus').hidden) return;
+    chordUndo = null;
+    setChordStatus('');
 }
 
 function loadExample(event) {
@@ -343,6 +444,8 @@ function loadExample(event) {
     lyrics.value = EXAMPLE_LYRICS;
     lyrics.dataset.example = '1';
     if (!$('lyricsEn').value.trim()) $('lyricsEn').value = EXAMPLE_LYRICS_EN;
+    $('bilingual').checked = true;
+    syncBilingualUi();
     if (!$('title').value) $('title').value = EXAMPLE_TITLE;
     if (!$('titleEn').value) $('titleEn').value = EXAMPLE_TITLE_EN;
     growTitleFields();
@@ -353,7 +456,7 @@ function initControls() {
     // Mọi ô tuỳ chọn bên trái → vẽ lại (trừ ô chọn file ảnh — xử lý trong background-picker.js)
     const BACKGROUND_FIELDS = ['bgc', 'bg2', 'grad', 'dim'];
     const COLOR_FIELDS = ['bgc', 'bg2', 'fgc'];
-    document.querySelectorAll('aside input, aside select, aside textarea').forEach((field) => {
+    document.querySelectorAll('#editorPane input, #editorPane select, #editorPane textarea').forEach((field) => {
         if (field.id === 'bgFile') return;
         field.addEventListener('input', () => {
             if (COLOR_FIELDS.includes(field.id)) highlightColorTheme();
@@ -372,8 +475,13 @@ function initControls() {
     $('fontPxRange').addEventListener('input', () => setFontPx($('fontPxRange').value, 'range'));
     $('fontPx').addEventListener('change', () => setFontPx(readFontPx()));
     for (const id of ['title', 'titleEn']) $(id).addEventListener('input', growTitleFields);
+    document.querySelectorAll('#nav button').forEach((button) => {
+        button.onclick = () => setView(button.dataset.view);
+    });
 
     $('loadEx').onclick = loadExample;
+    $('stripChords').onclick = stripChordsInLyrics;
+    for (const id of ['lyrics', 'lyricsEn']) $(id).addEventListener('input', clearChordUndo);
     $('lyrics').addEventListener('input', () => delete $('lyrics').dataset.example);
 
     $('btnPresent').onclick = () => openPresenter(0);
@@ -390,21 +498,40 @@ function initControls() {
     });
 }
 
-/* ---------- Thanh kéo đổi độ rộng phần chỉnh sửa / xem trước ---------- */
+/* ---------- Mục đang mở (thanh điều hướng bên trái) ---------- */
+
+/** 'editor' (soạn lời) | 'slides' (mọi slide dạng lưới ở giữa, ẩn cột xem trước) | 'fonts' | 'help'. */
+function setView(view) {
+    state.view = view;
+    document.querySelectorAll('#nav button').forEach((button) => {
+        const active = button.dataset.view === view;
+        button.classList.toggle('on', active);
+        button.setAttribute('aria-current', active ? 'page' : 'false');
+    });
+    $('editorPane').hidden = view !== 'editor';
+    $('fontsPane').hidden = view !== 'fonts';
+    $('helpPane').hidden = view !== 'help';
+    $('app').classList.toggle('slidesview', view === 'slides');
+    if (view === 'editor') growTitleFields(); // ô tên bài vừa hiện lại
+    if (view === 'fonts') renderFontList();
+}
+
+/* ---------- Thanh kéo đổi độ rộng cột xem trước (bên phải) ---------- */
 
 function initSplitter() {
     const splitter = $('split');
     const app = $('app');
-    const STORAGE_KEY = 'lyricSlides.sideW';
-    const DEFAULT_WIDTH = 400;
-    const MIN_WIDTH = 300;
-    const MIN_PREVIEW_WIDTH = 280;
+    const STORAGE_KEY = 'lyricSlides.previewW';
+    const DEFAULT_WIDTH = 380;
+    const MIN_WIDTH = 240;
+    const MIN_CENTER_WIDTH = 420; // phần giữa (soạn lời) không hẹp hơn mức này
+    const navWidth = () => $('nav').getBoundingClientRect().width;
 
     let width = DEFAULT_WIDTH;
-    const clamp = (w) => Math.round(Math.max(MIN_WIDTH, Math.min(w, window.innerWidth - MIN_PREVIEW_WIDTH)));
+    const clamp = (w) => Math.round(Math.max(MIN_WIDTH, Math.min(w, window.innerWidth - navWidth() - MIN_CENTER_WIDTH)));
     const setWidth = (w, remember) => {
         width = clamp(w);
-        app.style.setProperty('--side-w', width + 'px');
+        app.style.setProperty('--preview-w', width + 'px');
         splitter.setAttribute('aria-valuenow', width);
         if (remember) {
             try { localStorage.setItem(STORAGE_KEY, width); } catch (err) { /* bỏ qua */ }
@@ -416,7 +543,7 @@ function initSplitter() {
         if (saved) setWidth(saved);
     } catch (err) { /* bỏ qua */ }
 
-    // Kéo chuột / ngón tay
+    // Kéo chuột / ngón tay: kéo sang trái = cột xem trước rộng ra
     splitter.addEventListener('pointerdown', (event) => {
         event.preventDefault();
         try { splitter.setPointerCapture(event.pointerId); } catch (err) { /* bỏ qua */ }
@@ -425,7 +552,7 @@ function initSplitter() {
         splitter.classList.add('drag');
         document.body.classList.add('resizing');
 
-        const onMove = (moveEvent) => setWidth(startWidth + moveEvent.clientX - startX);
+        const onMove = (moveEvent) => setWidth(startWidth - (moveEvent.clientX - startX));
         const onEnd = () => {
             splitter.removeEventListener('pointermove', onMove);
             splitter.classList.remove('drag');
@@ -437,23 +564,23 @@ function initSplitter() {
         splitter.addEventListener('pointercancel', onEnd, { once: true });
     });
 
-    // Nhấp đúp: chuyển giữa độ rộng mặc định và chế độ chỉnh sửa rộng (~60% màn hình)
+    // Nhấp đúp: chuyển giữa độ rộng mặc định và cột xem trước rộng (~45% màn hình)
     splitter.addEventListener('dblclick', () => {
-        setWidth(width > DEFAULT_WIDTH + 40 ? DEFAULT_WIDTH : window.innerWidth * 0.6, true);
+        setWidth(width > DEFAULT_WIDTH + 40 ? DEFAULT_WIDTH : window.innerWidth * 0.45, true);
     });
 
     // Bàn phím: ← → (giữ Shift = bước lớn), Home / End
     splitter.addEventListener('keydown', (event) => {
-        const step = { ArrowLeft: -24, ArrowRight: 24 }[event.key];
+        const step = { ArrowLeft: 24, ArrowRight: -24 }[event.key];
         if (step) {
             event.preventDefault();
             setWidth(width + (event.shiftKey ? step * 4 : step), true);
         } else if (event.key === 'Home') {
             event.preventDefault();
-            setWidth(MIN_WIDTH, true);
+            setWidth(window.innerWidth, true);
         } else if (event.key === 'End') {
             event.preventDefault();
-            setWidth(window.innerWidth, true);
+            setWidth(MIN_WIDTH, true);
         }
     });
 
@@ -466,12 +593,14 @@ applyI18n();
 initBackgroundPicker(); // đăng ký ảnh có sẵn trước khi khôi phục lựa chọn đã lưu
 restoreDraft();
 updateImageModeUi();
+initSongs();
 initControls();
 initPresenter();
 initSplitter();
 initDownloads();
 initFontDownload();
 initFlow();
+setView('editor');
 growTitleFields();
 highlightColorTheme();
 render();
