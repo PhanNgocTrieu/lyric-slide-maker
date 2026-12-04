@@ -206,6 +206,7 @@ function getBackground(spec) {
         gifWidth: hasImage ? image.element.naturalWidth : 0,
         gifHeight: hasImage ? image.element.naturalHeight : 0,
         video: isVideo ? image.src : null,
+        imageId: hasMedia ? spec.imageId : '', // (để đọc file video khi xuất .pptx)
         dim: hasMedia ? spec.dim : 0,
         // Có ảnh / video và làm tối từ 25% trở lên thì coi là nền tối
         isLight: hasMedia && spec.dim >= 25 ? false : colorLuminance > 0.55,

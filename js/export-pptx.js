@@ -34,26 +34,32 @@ async function exportPptx() {
     button.disabled = true;
     try {
         await loadPptxLibrary();
-        // Nền video: đọc file video để nhúng (1 lần cho cả bài); không đọc được thì dùng khung hình tĩnh
-        const videoBackground = slides.find((slide) => slide.background && slide.background.video)?.background;
-        let video = null;
-        let videoNote = null;
-        if (videoBackground && !options.pptVideo) {
-            videoNote = t('videoPptxStill');
-        } else if (videoBackground) {
+        // Nền video: mỗi video khác nhau (mỗi bài có thể có nền riêng) đọc 1 lần để nhúng;
+        // bài tắt "Nhúng video vào PowerPoint" hoặc video không đọc được thì dùng khung hình tĩnh
+        const videoBackgrounds = new Map(); // đường dẫn video → nền
+        const notes = new Set();
+        for (const slide of slides) {
+            const background = slide.background;
+            if (!background || !background.video) continue;
+            if (!(slide.opts || options).pptVideo) notes.add(t('videoPptxStill'));
+            else if (!videoBackgrounds.has(background.video)) videoBackgrounds.set(background.video, background);
+        }
+        const videos = new Map(); // đường dẫn video → dữ liệu video đã đọc
+        for (const [src, background] of videoBackgrounds) {
             try {
-                video = await loadVideoForPptx(videoBackground);
-                videoNote = t('videoPptxOk');
+                videos.set(src, await loadVideoForPptx(background));
+                notes.add(t('videoPptxOk'));
             } catch (err) {
-                videoNote = err.code === 'webm' ? t('videoPptxWebm') : t('videoPptxFail', { x: err.message || '' });
+                notes.add(err.code === 'webm' ? t('videoPptxWebm') : t('videoPptxFail', { x: err.message || '' }));
             }
         }
 
-        const { presentation, videoSlides } = buildPresentation(slides, options, !!video);
+        const { presentation, videoSlides } = buildPresentation(slides, options, videos);
         const data = await presentation.write({ outputType: 'arraybuffer' });
-        const blob = await finalizePptx(data, video, videoSlides);
-        await saveFile(blob, pptxFileName(options));
-        if (videoNote) toast(videoNote);
+        const embedded = [...videos].map(([src, video]) => ({ video, slides: videoSlides.get(src) || [] }));
+        const blob = await finalizePptx(data, embedded);
+        await saveFile(blob, pptxFileName());
+        if (notes.size) toast([...notes].join(' · '));
     } catch (err) {
         toast(err.message || t('pptxErr'));
     } finally {
@@ -84,9 +90,13 @@ async function loadPptxLibrary() {
     throw new Error(t('pptxLib'));
 }
 
-function pptxFileName(options) {
-    const name = titleOneLine(options.title).replace(/[\\/:*?"<>|]+/g, '').trim();
-    return (name || 'loi-bai-hat') + '.pptx';
+/** Tên file .pptx: worship_<YYYYMMDD>.pptx theo ngày (giờ máy) lúc xuất, VD worship_20261205.pptx. */
+const PPTX_FILE_PREFIX = 'worship_';
+
+function pptxFileName(date = new Date()) {
+    const pad = (value) => String(value).padStart(2, '0');
+    const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+    return `${PPTX_FILE_PREFIX}${stamp}.pptx`;
 }
 
 async function saveFile(blob, fileName) {
@@ -119,12 +129,13 @@ const dataUriBody = (uri) => uri.replace(/^data:/, ''); // PptxGenJS nhận "ima
  * finalizePptx chèn video thật vào (PptxGenJS không hỗ trợ video tự chạy + lặp + dùng chung 1 file).
  * Trả về { presentation, videoSlides }.
  */
-function buildPresentation(slides, options, embedVideo) {
+/** videos: Map đường dẫn video → video đã đọc (nhúng được). Trả về videoSlides: Map đường dẫn → [số slide]. */
+function buildPresentation(slides, options, videos) {
     const presentation = new PptxGenJS();
     presentation.layout = 'LAYOUT_WIDE';
     presentation.title = titleOneLine(options.title) || 'Lời bài hát';
 
-    const videoSlides = [];
+    const videoSlides = new Map();
     const sectionFor = createSectionTracker(presentation, options.labLang);
     slides.forEach((slide, index) => {
         const pptSlide = presentation.addSlide({ sectionTitle: sectionFor(slide) });
@@ -132,11 +143,16 @@ function buildPresentation(slides, options, embedVideo) {
             pptSlide.background = { color: '000000' };
             return;
         }
-        const withVideo = embedVideo && !!slide.background.video;
-        if (withVideo) videoSlides.push(index + 1);
+        const opts = slide.opts || options; // thuộc tính của bài chứa slide
+        const src = slide.background.video;
+        const withVideo = !!src && opts.pptVideo && videos.has(src);
+        if (withVideo) {
+            if (!videoSlides.has(src)) videoSlides.set(src, []);
+            videoSlides.get(src).push(index + 1);
+        }
         addBackground(presentation, pptSlide, slide.background, withVideo);
         if (slide.type === 'empty') return;
-        addSlideText(presentation, pptSlide, slide, options);
+        addSlideText(presentation, pptSlide, slide, opts);
     });
     return { presentation, videoSlides };
 }
@@ -316,7 +332,7 @@ const PPT_VIDEO_SHAPE_ID = 9000;
 
 /** Đọc video nền → { bytes, ext, contentType, durationMs, width, height, poster (JPEG chưa làm tối) }. */
 async function loadVideoForPptx(background) {
-    const entry = IMAGES.get(state.imageId);
+    const entry = IMAGES.get(background.imageId);
     if (!entry || entry.kind !== 'video') throw new Error('no video');
 
     let response;
@@ -381,51 +397,54 @@ function coverJpeg(image) {
 /**
  * Sửa file .pptx PptxGenJS vừa tạo (JSZip đi kèm PptxGenJS):
  *   1. Bỏ viewProps.xml (xem removeViewProps).
- *   2. Video nền (nếu có): lưu 1 file video duy nhất trong ppt/media, mọi slide cùng trỏ tới;
- *      video nằm dưới cùng, tắt tiếng, tự chạy khi vào slide và lặp liên tục.
+ *   2. Video nền (nếu có): videos = [{ video, slides: [số slide] }] — mỗi video lưu 1 file trong ppt/media,
+ *      các slide dùng video đó cùng trỏ tới; video nằm dưới cùng, tắt tiếng, tự chạy khi vào slide và lặp liên tục.
  */
-async function finalizePptx(data, video, videoSlides) {
+async function finalizePptx(data, videos) {
     const zip = await JSZip.loadAsync(data);
 
     await removeViewProps(zip);
 
-    if (video && videoSlides.length) {
-        const videoPath = `media/bg-video.${video.ext}`;
-        const posterPath = 'media/bg-video-poster.jpg';
-        zip.file('ppt/' + videoPath, video.bytes, { compression: 'STORE' });
-        zip.file('ppt/' + posterPath, video.poster.split(',')[1], { base64: true });
-
+    const used = videos.filter(({ slides }) => slides.length);
+    if (used.length) {
         let types = await zip.file('[Content_Types].xml').async('string');
         const addDefault = (extension, contentType) => {
             if (!new RegExp(`Extension="${extension}"`, 'i').test(types)) {
                 types = types.replace('<Default ', `<Default Extension="${extension}" ContentType="${contentType}"/><Default `);
             }
         };
-        addDefault(video.ext, video.contentType);
         addDefault('jpg', 'image/jpeg');
-        zip.file('[Content_Types].xml', types);
 
-        const crop = videoCrop(video.width, video.height);
-        for (const number of videoSlides) {
-            const relsPath = `ppt/slides/_rels/slide${number}.xml.rels`;
-            const slidePath = `ppt/slides/slide${number}.xml`;
-            let rels = await zip.file(relsPath).async('string');
-            rels = rels.replace('</Relationships>',
-                `<Relationship Id="rIdBgVideo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/video" Target="../${videoPath}"/>`
-                + `<Relationship Id="rIdBgMedia" Type="http://schemas.microsoft.com/office/2007/relationships/media" Target="../${videoPath}"/>`
-                + `<Relationship Id="rIdBgPoster" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../${posterPath}"/>`
-                + '</Relationships>');
-            zip.file(relsPath, rels);
+        for (const [i, { video, slides }] of used.entries()) {
+            const videoPath = `media/bg-video-${i + 1}.${video.ext}`;
+            const posterPath = `media/bg-video-${i + 1}-poster.jpg`;
+            zip.file('ppt/' + videoPath, video.bytes, { compression: 'STORE' });
+            zip.file('ppt/' + posterPath, video.poster.split(',')[1], { base64: true });
+            addDefault(video.ext, video.contentType);
 
-            let xml = await zip.file(slidePath).async('string');
-            // Video là hình đầu tiên trong cây hình → nằm dưới lớp làm tối và chữ
-            xml = xml.replace(/(<p:grpSpPr\s*\/>|<\/p:grpSpPr>)/, `$1${videoPicXml(crop)}`);
-            const timing = videoTimingXml(video.durationMs);
-            xml = xml.includes('</p:clrMapOvr>')
-                ? xml.replace('</p:clrMapOvr>', '</p:clrMapOvr>' + timing)
-                : xml.replace('</p:cSld>', '</p:cSld>' + timing);
-            zip.file(slidePath, xml);
+            const crop = videoCrop(video.width, video.height);
+            for (const number of slides) {
+                const relsPath = `ppt/slides/_rels/slide${number}.xml.rels`;
+                const slidePath = `ppt/slides/slide${number}.xml`;
+                let rels = await zip.file(relsPath).async('string');
+                rels = rels.replace('</Relationships>',
+                    `<Relationship Id="rIdBgVideo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/video" Target="../${videoPath}"/>`
+                    + `<Relationship Id="rIdBgMedia" Type="http://schemas.microsoft.com/office/2007/relationships/media" Target="../${videoPath}"/>`
+                    + `<Relationship Id="rIdBgPoster" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../${posterPath}"/>`
+                    + '</Relationships>');
+                zip.file(relsPath, rels);
+
+                let xml = await zip.file(slidePath).async('string');
+                // Video là hình đầu tiên trong cây hình → nằm dưới lớp làm tối và chữ
+                xml = xml.replace(/(<p:grpSpPr\s*\/>|<\/p:grpSpPr>)/, `$1${videoPicXml(crop)}`);
+                const timing = videoTimingXml(video.durationMs);
+                xml = xml.includes('</p:clrMapOvr>')
+                    ? xml.replace('</p:clrMapOvr>', '</p:clrMapOvr>' + timing)
+                    : xml.replace('</p:cSld>', '</p:cSld>' + timing);
+                zip.file(slidePath, xml);
+            }
         }
+        zip.file('[Content_Types].xml', types);
     }
 
     return zip.generateAsync({
