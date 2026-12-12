@@ -65,6 +65,7 @@ function songOptions(song) {
         showLabel: checked('showLabel'),
         labLang: value('labLang') || 'en',
         colorLyrics: checked('colorLyrics'),
+        sectionColors: parseSectionColors(value('secColors') || '{}'), // màu riêng từng loại đoạn
         // Chữ
         fontName: value('font'),
         position: value('pos'),
@@ -78,6 +79,10 @@ function songOptions(song) {
         sameSize: checked('sameSize'),
         textColor: value('fgc'),
         textColorEn: value('fgEn'),
+        // Slide tựa đề: cỡ tối đa (px) và màu riêng (null = theo màu chữ / chữ phía dưới)
+        titleSize: +value('titleSize') || BASE_SIZE.title,
+        titleColor: checked('titleColorOn') ? value('titleColor') : null,
+        titleColorEn: checked('titleColorOn') ? value('titleColorEn') : null,
         // Nền
         bgColor: value('bgc'),
         bgColor2: value('bg2'),
@@ -119,6 +124,8 @@ function applyCssVariables(options) {
     $('scaleVal').textContent = options.scale + '%';
     $('fontPxVal').textContent = t('fontPxVal', { px: options.fontPx, pt: Math.max(8, Math.round(options.fontPx * 0.75)) });
     $('dimVal').textContent = options.dim + '%';
+    $('titleSizeVal').textContent = t('titleSizeVal', { px: options.titleSize, pt: Math.round(options.titleSize * 0.75) });
+    $('titleColors').hidden = !$('titleColorOn').checked;
 }
 
 /* ---------- Vẽ lại ---------- */
@@ -154,6 +161,7 @@ async function render() {
         if (slide.type !== 'blank') slide.background = backgrounds[slide.songIndex];
     }
     syncBackgroundCss([...new Set(slides.map((slide) => slide.background).filter(Boolean))]);
+    syncSectionColorsUi(options, backgrounds[options.activeSong]);
 
     // Đo cỡ chữ theo từng bài (font, cỡ, vị trí… của bài đó)
     options.songs.forEach((song, songIndex) => {
@@ -188,7 +196,10 @@ function thumbnailTag(slide) {
 function createThumbnail(slide, index, options) {
     const thumb = document.createElement('div');
     thumb.className = 'thumb';
-    const color = sectionColor(slide.kind, false);
+    // Màu riêng của loại đoạn (bài của slide đang bật tô màu và đã đổi màu) → vạch / nhãn cùng màu với slide
+    const song = options && options.songs && options.songs[slide.songIndex];
+    const custom = song && song.opts.colorLyrics && song.opts.sectionColors[slide.kind];
+    const color = custom || sectionColor(slide.kind, false);
     if (color) {
         thumb.style.setProperty('--sc', color);      // vạch màu bên trái + nền nhãn
         thumb.style.setProperty('--sct', '#141414'); // chữ nhãn
@@ -230,6 +241,54 @@ function renderThumbnails(slides, options) {
     });
     $('empty').hidden = slides.length > 0;
     $('count').textContent = slides.length ? t('count', { n: slides.length }) : '';
+}
+
+/* ---------- Màu chữ từng đoạn (khi bật "Tô màu lời theo đoạn") ---------- */
+
+/** Tạo các ô màu (1 ô / loại đoạn) trong bảng "Màu chữ từng đoạn". */
+function buildSectionColorsGrid() {
+    $('secColorsGrid').innerHTML = SECTION_COLOR_KINDS.map((kind) => (
+        `<label class="seccolor"><input type="color" data-kind="${kind}"><span class="seccolor-name"></span></label>`
+    )).join('');
+}
+
+/** Đồng bộ bảng màu với bài đang mở: ẩn khi tắt tô màu; ô chưa đổi hiện màu mặc định theo nền của bài. */
+function syncSectionColorsUi(options, background) {
+    $('secColorsPanel').hidden = !options.colorLyrics;
+    if (!options.colorLyrics) return;
+    const isLight = !!(background && background.isLight);
+    const custom = options.sectionColors;
+    $('secColorsGrid').querySelectorAll('.seccolor').forEach((label) => {
+        const input = label.querySelector('input');
+        const kind = input.dataset.kind;
+        const name = sectionLabel(kind, '', currentLang);
+        const color = custom[kind] || sectionColor(kind, isLight);
+        if (document.activeElement !== input) input.value = color;
+        label.classList.toggle('custom', kind in custom);
+        label.title = t('tipSecColor', { name }) + (kind in custom ? ' ' + t('secColorCustom') : '');
+        label.querySelector('.seccolor-name').textContent = name;
+    });
+    $('secColorsReset').disabled = !Object.keys(custom).length;
+}
+
+/** Đổi màu một loại đoạn → ghi vào ô ẩn secColors (được lưu theo bài như các thuộc tính khác). */
+function setSectionColor(kind, color) {
+    const colors = parseSectionColors($('secColors').value);
+    colors[kind] = color;
+    $('secColors').value = JSON.stringify(parseSectionColors(JSON.stringify(colors)));
+}
+
+function initSectionColors() {
+    buildSectionColorsGrid();
+    // Ô màu nằm trong #editorPane nên bộ lắng nghe chung (initControls) đã tự vẽ lại sau khi đổi
+    $('secColorsGrid').addEventListener('input', (event) => {
+        const input = event.target;
+        if (input.dataset && input.dataset.kind) setSectionColor(input.dataset.kind, input.value);
+    });
+    $('secColorsReset').onclick = () => {
+        $('secColors').value = '{}';
+        render();
+    };
 }
 
 /* ---------- Chế độ cỡ chữ: Tự động / Cố định (px) ---------- */
@@ -593,6 +652,7 @@ applyI18n();
 initBackgroundPicker(); // đăng ký ảnh có sẵn trước khi khôi phục lựa chọn đã lưu
 restoreDraft();
 updateImageModeUi();
+initSectionColors();
 initSongs();
 initControls();
 initPresenter();

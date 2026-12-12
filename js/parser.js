@@ -74,6 +74,27 @@ function sectionLabel(kind, num, lang) {
     return (SECTION_NAMES[lang] || SECTION_NAMES.vi)[kind] + suffix;
 }
 
+/** Thứ tự các loại đoạn trong bảng "Màu chữ từng đoạn". */
+const SECTION_COLOR_KINDS = ['verse', 'pre', 'chorus', 'bridge', 'intro', 'interlude', 'outro', 'tag', 'hook'];
+const SECTION_HEX_RE = /^#[0-9a-f]{6}$/i;
+
+/** Đọc màu riêng từng loại đoạn từ chuỗi JSON { loại: '#rrggbb' }; bỏ khoá / giá trị không hợp lệ. */
+function parseSectionColors(text) {
+    let data;
+    try {
+        data = JSON.parse(text);
+    } catch (e) {
+        return {};
+    }
+    const clean = {};
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return clean;
+    for (const kind of SECTION_COLOR_KINDS) {
+        const color = data[kind];
+        if (typeof color === 'string' && SECTION_HEX_RE.test(color)) clean[kind] = color.toLowerCase();
+    }
+    return clean;
+}
+
 /** Màu của loại đoạn (null nếu không có loại). */
 function sectionColor(kind, onLightBackground) {
     const colors = SECTION_COLORS[kind];

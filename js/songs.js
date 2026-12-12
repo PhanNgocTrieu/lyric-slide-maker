@@ -14,7 +14,8 @@
 const SONG_FIELDS = ['title', 'titleEn', 'artist', 'lyrics', 'lyricsEn', 'flow'];
 /** id các ô tuỳ chọn (Thuộc tính slide) — lưu riêng cho từng bài. */
 const PROP_FIELDS = [
-    'colorLyrics', 'per', 'repeat', 'titleSlide', 'endBlank', 'showLabel', 'labLang',
+    'colorLyrics', 'secColors', 'per', 'repeat', 'titleSlide', 'endBlank', 'showLabel', 'labLang',
+    'titleSize', 'titleColorOn', 'titleColor', 'titleColorEn',
     'font', 'pos', 'sizeMode', 'fontPx', 'scale', 'wrap', 'bold', 'upper', 'shadow', 'sameSize',
     'bgc', 'bg2', 'fgc', 'fgEn', 'grad', 'dim', 'pptVideo',
 ];
@@ -338,6 +339,8 @@ function sanitizePropFields(fields) {
             const min = field.min === '' ? -Infinity : Number(field.min);
             const max = field.max === '' ? Infinity : Number(field.max);
             if (value !== '' && Number.isFinite(number)) clean[id] = String(Math.min(max, Math.max(min, number)));
+        } else if (id === 'secColors') {
+            if (typeof value === 'string') clean[id] = JSON.stringify(parseSectionColors(value));
         } else if (id === 'sizeMode') {
             if (value === 'auto' || value === 'fixed') clean[id] = value;
         }

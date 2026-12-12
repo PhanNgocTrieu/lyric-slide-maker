@@ -289,7 +289,8 @@ function addSlideText(presentation, pptSlide, slide, options) {
 
     layout.boxes.forEach((box, i) => {
         const isEnglish = slide.bilingual && i === 1;
-        const englishStyle = isEnglish ? { fontSize: Math.round(fontPt) - 2, color: hexColor(options.textColorEn) } : {};
+        const englishColor = hexColor(slide.lyricColorEn || options.textColorEn);
+        const englishStyle = isEnglish ? { fontSize: Math.round(fontPt) - 2, color: englishColor } : {};
         pptSlide.addText(blocks[i], {
             ...baseStyle,
             ...englishStyle,

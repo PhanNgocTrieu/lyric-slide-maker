@@ -125,6 +125,16 @@ document.documentElement.dataset.theme=v;})();</script>
                                 <label class="chk"><input type="checkbox" id="showLabel" checked> <span data-i18n="chkShowLabel">Hiện tên đoạn</span></label>
                                 <label class="chk"><input type="checkbox" id="colorLyrics"> <span data-i18n="chkColorLyrics">Tô màu lời theo đoạn</span></label>
                             </div>
+                            <!-- Màu riêng từng loại đoạn (chỉ hiện khi bật "Tô màu lời theo đoạn"); ô ẩn lưu JSON { loại: màu } -->
+                            <div id="secColorsPanel" class="seccolors" hidden>
+                                <div class="seccolors-head">
+                                    <span class="f" data-i18n="lblSecColors">Màu chữ từng đoạn</span>
+                                    <button class="btn sm ghost" id="secColorsReset" type="button" data-i18n="secColorsReset">Màu mặc định</button>
+                                </div>
+                                <div class="seccolors-grid" id="secColorsGrid"></div>
+                                <p class="hint" data-i18n="secColorsHint">Đoạn chưa đổi màu dùng màu mặc định (tự chọn tông đậm / nhạt theo nền).</p>
+                                <input type="hidden" id="secColors" value="{}">
+                            </div>
                             <label class="f" for="labLang" data-i18n="lblLabLang">Tên đoạn hiển thị</label>
                             <select id="labLang">
                                 <option value="en" selected data-i18n="labEn">Tiếng Anh (Verse, Chorus, Bridge…)</option>
@@ -186,6 +196,19 @@ document.documentElement.dataset.theme=v;})();</script>
                                 <label class="chk"><input type="checkbox" id="upper"> <span data-i18n="chkUpper">VIẾT HOA</span></label>
                                 <label class="chk"><input type="checkbox" id="shadow" checked> <span data-i18n="chkShadow">Đổ bóng chữ</span></label>
                                 <label class="chk" id="sameSizeWrap" data-i18n-title="tipSameSize" title="Mọi slide lời dùng chung 1 cỡ chữ (theo slide dài nhất)"><input type="checkbox" id="sameSize" checked> <span data-i18n="chkSameSize">Cỡ chữ đồng đều</span></label>
+                            </div>
+
+                            <!-- Slide tựa đề: cỡ chữ tối đa và màu riêng (không theo cỡ / màu của lời) -->
+                            <div class="titleopts">
+                                <label class="f" for="titleSize"><span data-i18n="lblTitleSize">Cỡ chữ tựa đề tối đa</span> <span id="titleSizeVal" class="opt"></span></label>
+                                <input type="range" id="titleSize" min="40" max="200" step="2" value="100" data-i18n-title="tipTitleSize" title="Tựa đề tự thu nhỏ nếu tên bài dài không vừa khung">
+                                <div class="checks">
+                                    <label class="chk"><input type="checkbox" id="titleColorOn"> <span data-i18n="chkTitleColor">Màu riêng cho tựa đề</span></label>
+                                </div>
+                                <div class="colors" id="titleColors" hidden>
+                                    <label><span data-i18n="colTitle">Tựa đề</span><input type="color" id="titleColor" value="#ffffff"></label>
+                                    <label class="bi-only"><span data-i18n="colTitleEn">Tựa đề phía dưới</span><input type="color" id="titleColorEn" value="#ffe08a"></label>
+                                </div>
                             </div>
                         </section>
 

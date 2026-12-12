@@ -707,7 +707,10 @@ input[type=color] {
     text-wrap: balance
 }
 
-.slide .t.nw .ln {
+/* Giữ mỗi câu 1 dòng: đặt cả trên .ph vì "text-wrap: balance" của .ph ghi đè nowrap kế thừa
+   (thumbnail nhỏ làm tròn cỡ chữ → chữ rộng hơn chút → bị xuống dòng dù lúc đo ở 1280px vẫn vừa) */
+.slide .t.nw .ln,
+.slide .t.nw .ph {
     white-space: nowrap
 }
 
@@ -1971,4 +1974,74 @@ input[type=color] {
 
 .chordtool .hint {
     margin: 0
+}
+
+/* Bảng "Màu chữ từng đoạn" (hiện khi bật "Tô màu lời theo đoạn") */
+.seccolors {
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px
+}
+
+.seccolors-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap
+}
+
+.seccolors-head .f {
+    margin: 0
+}
+
+.seccolors-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 8px
+}
+
+.seccolor {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    line-height: 1.3;
+    color: var(--mut);
+    min-width: 0;
+    cursor: pointer
+}
+
+.seccolor-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+/* Ô đã đổi màu: tên đậm + dấu chấm */
+.seccolor.custom .seccolor-name {
+    color: var(--txt);
+    font-weight: 600
+}
+
+.seccolor.custom .seccolor-name::after {
+    content: " •";
+    color: var(--acc)
+}
+
+.seccolors .hint {
+    margin: 8px 0 0
+}
+
+/* Tuỳ chọn slide tựa đề (cỡ chữ, màu riêng) ở cuối thẻ "Chữ" */
+.titleopts {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line)
+}
+
+.titleopts .colors {
+    grid-template-columns: repeat(2, 1fr)
 }

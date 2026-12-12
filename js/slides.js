@@ -10,7 +10,9 @@
      sectionIndex  thứ tự đoạn, đếm liên tục qua các bài (các slide cùng đoạn có cùng số; theo flow thì là thứ tự bước flow)
      songIndex     bài (tab) của slide; slide đen cuối không có
    Sau khi tính bố cục (sizeSlides) có thêm:
-     background, layout, bilingual, fontSize, fontSizeEn, noWrap, labelColor, lyricColor
+     background, layout, bilingual, fontSize, fontSizeEn, noWrap, labelColor,
+     lyricColor / lyricColorEn   màu riêng của phần trên / phần dưới (lời tô theo đoạn, tựa đề có màu riêng);
+                                 null = màu chữ / màu chữ phía dưới của bài
 
    Bố cục dùng chung cho xem trước, trình chiếu và .pptx. Mọi vị trí tính theo
    % chiều cao slide; cỡ chữ tính theo px trên slide rộng 1280px (#meas). */
@@ -27,8 +29,14 @@ const MIN_FONT_PX = 12;
 const FIT_WARN_RATIO = 0.9;
 /** Chế độ "Cố định (px)": số dòng tối đa mỗi slide (song ngữ / 1 ngôn ngữ). */
 const FIXED_MAX_LINES = { bilingual: 3, single: 4 };
-/** Cỡ chữ tối đa (px, ở mức "Cỡ chữ tối đa" = 100%). */
-const BASE_SIZE = { lyric: 84, title: 100, titleCompact: 64 }; // titleCompact: vị trí trên / dưới
+/** Cỡ chữ tối đa (px): lời — ở mức "Cỡ chữ tối đa" = 100%; tựa đề — mặc định của "Cỡ chữ tựa đề tối đa". */
+const BASE_SIZE = { lyric: 84, title: 100 };
+/** Đo độ tràn (chế độ Cố định, xếp từ trên xuống): đo trên khung chữ hẹp đi 2%. Chữ ở khổ khác 1280px
+        (thumbnail, trình chiếu 1920px) rộng hơn tới ~1.5% do làm tròn → câu vừa khít lúc đo sẽ bị xuống dòng
+        khi hiển thị, chữ dài hơn số đo và vượt đáy. Khoảng an toàn này giúp số đo không ít dòng hơn thực tế. */
+const MEASURE_SAFE_WIDTH = '98%';
+/** Khoảng cách (% chiều cao slide) từ chữ tới đường kẻ giữa 2 ngôn ngữ. */
+const DIVIDER_GAP = 2.2;
 
 /* ---------- Danh sách slide ---------- */
 
@@ -199,6 +207,8 @@ function buildSlides(options) {
  *            align: 'center' | 'bottom' (chữ sát đáy ô) | 'top' (chữ sát đỉnh ô)
  *   label:   { top, bottom } của tên đoạn, hoặc null
  *   divider: vị trí đường kẻ giữa 2 ngôn ngữ, hoặc null
+ *   stack:   { top, bottom } — chỉ khi "Phía trên" + song ngữ: vùng lời; sau khi có cỡ chữ,
+ *            stackFromTop() xếp lời trên → đường kẻ → lời dưới từ đỉnh vùng này xuống
  */
 function computeLayout(position, bilingual, hasLabel) {
     let top;
@@ -206,10 +216,11 @@ function computeLayout(position, bilingual, hasLabel) {
     let label = null;
     let singleAlign = 'center';
     if (position === 'top') {
-        // Lời ở phần trên màn hình nhưng luôn nằm DƯỚI tên đoạn (tên đoạn sát mép trên)
+        // Lời bắt đầu ngay DƯỚI tên đoạn (tên đoạn sát mép trên) và xếp từ trên xuống;
+        // vùng lời kéo tới gần đáy (như "Giữa màn hình") → chỉ tràn khi chữ chạm đáy, cỡ chữ không bị thu nhỏ
         if (hasLabel) label = { top: 3.5, bottom: 10 };
         top = hasLabel ? 11 : 4;
-        bottom = top + (bilingual ? 42 : 31); // cùng chiều cao vùng lời với vị trí "Phía dưới"
+        bottom = bilingual && hasLabel ? 88 : 92;
         singleAlign = 'top';
     } else if (position === 'bottom') {
         // Livestream: lời nằm ở phần dưới màn hình, tên đoạn ngay phía trên lời
@@ -224,8 +235,9 @@ function computeLayout(position, bilingual, hasLabel) {
 
     if (!bilingual) return { boxes: [{ top, bottom, align: singleAlign }], label, divider: null };
 
+    // Chia đôi vùng lời (dùng để đo cỡ chữ; "Phía trên" xếp lại từ đỉnh bằng stackFromTop sau khi có cỡ chữ)
     const middle = (top + bottom) / 2;
-    const gap = 2.2;
+    const gap = DIVIDER_GAP;
     return {
         boxes: [
             { top, bottom: middle - gap, align: 'bottom' },
@@ -233,6 +245,7 @@ function computeLayout(position, bilingual, hasLabel) {
         ],
         label,
         divider: middle,
+        stack: position === 'top' ? { top, bottom } : null,
     };
 }
 
@@ -316,23 +329,82 @@ function fitFontSize(html, basePx, options, box) {
  */
 function measureFixed(html, sizePx, box) {
     const { fits, boxHeight } = prepareMeasure(html, box);
+    measureText.style.width = MEASURE_SAFE_WIDTH;
     const maxFit = largestSize(fits, 400);
     measureText.style.fontSize = sizePx + 'px';
     const overflowX = measureText.scrollWidth > measureText.clientWidth + 1;
     const fill = overflowX ? Math.max(1.01, measureText.offsetHeight / boxHeight) : measureText.offsetHeight / boxHeight;
+    measureText.style.width = '';
     return { fill, maxFit };
+}
+
+/** Chiều cao chữ (% chiều cao slide) khi đặt html cỡ sizePx vào vùng area; overflowX: có từ dài hơn bề ngang. */
+function measureTextHeight(html, sizePx, area, noWrap) {
+    prepareMeasure(html, area);
+    measureText.style.width = MEASURE_SAFE_WIDTH;
+    measureText.classList.toggle('nw', !!noWrap);
+    measureText.style.fontSize = sizePx + 'px';
+    const height = (measureText.offsetHeight / $('meas').clientHeight) * 100;
+    const overflowX = !noWrap && measureText.scrollWidth > measureText.clientWidth + 1;
+    measureText.classList.remove('nw');
+    measureText.style.width = '';
+    return { height, overflowX };
+}
+
+/** "Phía trên" + song ngữ: tổng chiều cao lời trên + đường kẻ + lời dưới so với vùng lời (> 1 = chạm đáy, tràn). */
+function stackedFill(slide, sizePx, sizeEnPx) {
+    const area = slide.layout.stack;
+    const vi = measureTextHeight(linesHtml(slide.lines), sizePx, area, slide.noWrap);
+    const en = measureTextHeight(linesHtml(slide.linesEn), sizeEnPx, area, slide.noWrap);
+    const fill = (vi.height + 2 * DIVIDER_GAP + en.height) / (area.bottom - area.top);
+    return { fill: vi.overflowX || en.overflowX ? Math.max(1.01, fill) : fill, viHeight: vi.height, enHeight: en.height };
+}
+
+/** "Phía trên" + song ngữ: xếp lời trên → đường kẻ → lời dưới sát nhau từ đỉnh vùng lời xuống
+        (theo cỡ chữ đã chọn). Trả về tỉ lệ chiếm chỗ (> 1 = tràn đáy). */
+function stackFromTop(slide) {
+    const area = slide.layout.stack;
+    const { fill, viHeight, enHeight } = stackedFill(slide, slide.fontSize, slide.fontSizeEn);
+    const divider = area.top + viHeight + DIVIDER_GAP;
+    const enTop = divider + DIVIDER_GAP;
+    slide.layout = {
+        ...slide.layout,
+        boxes: [
+            { top: area.top, bottom: divider - DIVIDER_GAP, align: 'bottom' },
+            // Tràn: ô dưới kéo dài theo chữ (slide bị đánh dấu tràn) thay vì bị cắt
+            { top: enTop, bottom: Math.max(area.bottom, enTop + enHeight), align: 'top' },
+        ],
+        divider,
+    };
+    return fill;
 }
 
 /** Cỡ chữ tiếng Anh (px) theo cỡ tiếng Việt: nhỏ hơn 2pt (PowerPoint: pt = px × 0.75). */
 const englishSizePx = (px) => Math.max(MIN_FONT_PX, (Math.round(px * 0.75) - 2) / 0.75);
 
+/** Màu tên đoạn (và lời, khi bật tô màu): màu riêng người dùng chọn cho loại đoạn này
+        (chỉ khi bật "Tô màu lời theo đoạn"), không có thì màu mặc định theo nền sáng / tối. */
+function slideSectionColor(slide, options) {
+    const custom = options.colorLyrics && options.sectionColors && options.sectionColors[slide.kind];
+    return custom || sectionColor(slide.kind, slide.background.isLight);
+}
+
 function sizeLyricSlideFixed(slide, options) {
     slide.bilingual = slide.linesEn.length > 0;
     slide.layout = computeLayout(options.position, slide.bilingual, options.showLabel && !!slide.label);
-    slide.labelColor = sectionColor(slide.kind, slide.background.isLight);
+    slide.labelColor = slideSectionColor(slide, options);
     slide.lyricColor = options.colorLyrics ? slide.labelColor : null;
     slide.noWrap = false;
     slide.fontSize = options.fontPx;
+
+    if (slide.layout.stack && slide.bilingual) {
+        // "Phía trên": xếp từ trên xuống, chỉ tràn khi cả khối lời chạm đáy vùng lời
+        slide.fontSizeEn = englishSizePx(options.fontPx);
+        slide.fill = stackFromTop(slide);
+        slide.maxFit = largestSize((size) => stackedFill(slide, size, englishSizePx(size)).fill <= 1, 400);
+        slide.fit = slide.fill > 1 + 0.01 ? 'over' : slide.fill >= FIT_WARN_RATIO ? 'warn' : 'ok';
+        return;
+    }
 
     const vi = measureFixed(linesHtml(slide.lines), options.fontPx, slide.layout.boxes[0]);
     slide.fill = vi.fill;
@@ -345,15 +417,21 @@ function sizeLyricSlideFixed(slide, options) {
     slide.fit = slide.fill > 1 + 0.01 ? 'over' : slide.fill >= FIT_WARN_RATIO ? 'warn' : 'ok';
 }
 
+/** Slide tựa đề luôn ở giữa màn hình — không theo tuỳ chọn "Vị trí" (chỉ áp dụng cho lời),
+        để đổi sang Phía trên / Phía dưới không làm tựa đề bị dời đi và thu nhỏ.
+        Cỡ chữ: lớn nhất tới "Cỡ chữ tựa đề tối đa" (riêng, không theo cỡ chữ lời), tự nhỏ lại nếu tên dài. */
 function sizeTitleSlide(slide, options) {
     const parts = titleHtmlParts(slide.title);
-    const base = options.position === 'center' ? BASE_SIZE.title : BASE_SIZE.titleCompact;
+    const titleOptions = { ...options, scale: 100 }; // cỡ tựa đề không nhân với "Cỡ chữ tối đa" của lời
+    const base = options.titleSize || BASE_SIZE.title;
     slide.bilingual = parts.length > 1;
-    slide.layout = computeLayout(options.position, slide.bilingual, false);
+    slide.layout = computeLayout('center', slide.bilingual, false);
     slide.noWrap = false;
-    slide.fontSize = fitFontSize(parts[0], base, options, slide.layout.boxes[0]).size;
+    slide.lyricColor = options.titleColor || null;
+    slide.lyricColorEn = options.titleColorEn || null;
+    slide.fontSize = fitFontSize(parts[0], base, titleOptions, slide.layout.boxes[0]).size;
     if (slide.bilingual) {
-        const en = fitFontSize(parts[1], base, options, slide.layout.boxes[1]);
+        const en = fitFontSize(parts[1], base, titleOptions, slide.layout.boxes[1]);
         slide.fontSize = Math.min(slide.fontSize, en.size + EN_SIZE_DIFF_PX);
     }
 }
@@ -361,7 +439,7 @@ function sizeTitleSlide(slide, options) {
 function sizeLyricSlide(slide, options) {
     slide.bilingual = slide.linesEn.length > 0;
     slide.layout = computeLayout(options.position, slide.bilingual, options.showLabel && !!slide.label);
-    slide.labelColor = sectionColor(slide.kind, slide.background.isLight);
+    slide.labelColor = slideSectionColor(slide, options);
     slide.lyricColor = options.colorLyrics ? slide.labelColor : null;
 
     const vi = fitFontSize(linesHtml(slide.lines), BASE_SIZE.lyric, options, slide.layout.boxes[0]);
@@ -400,6 +478,13 @@ function sizeSlides(slides, options) {
     // Tiếng Anh nhỏ hơn tiếng Việt 2pt (PowerPoint: pt = px × 0.75)
     for (const slide of slides) {
         if (slide.bilingual) slide.fontSizeEn = englishSizePx(slide.fontSize);
+    }
+
+    // "Phía trên" + song ngữ (Tự động): cỡ chữ đo theo vùng chia đôi, rồi xếp lại sát nhau từ đỉnh xuống
+    if (options.sizeMode !== 'fixed') {
+        for (const slide of lyricSlides) {
+            if (slide.bilingual && slide.layout.stack) stackFromTop(slide);
+        }
     }
 }
 
@@ -440,7 +525,7 @@ function createSlideElement(slide, options) {
     else textParts = [linesHtml(slide.lines)];
 
     const textStyles = [fontSizeStyle(slide.fontSize) + (slide.lyricColor ? `;color:${slide.lyricColor}` : '')];
-    if (slide.bilingual) textStyles.push(fontSizeStyle(slide.fontSizeEn) + `;color:${opts.textColorEn}`);
+    if (slide.bilingual) textStyles.push(fontSizeStyle(slide.fontSizeEn) + `;color:${slide.lyricColorEn || opts.textColorEn}`);
 
     let html = '';
     if (layout.label) {
