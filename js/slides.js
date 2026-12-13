@@ -40,7 +40,7 @@ const DIVIDER_GAP = 2.2;
 
 /* ---------- Danh sách slide ---------- */
 
-const cleanTitle = (value) => value.split('\n').map((line) => line.trim()).filter(Boolean).join('\n');
+const cleanTitle = (value) => cleanControlChars(value).split('\n').map((line) => line.trim()).filter(Boolean).join('\n');
 const titleOneLine = (title) => title.split('\n').join(' + ');
 
 /** Thông tin slide tựa đề. song: bài (tab) — { title, titleEn, artist }.

@@ -300,7 +300,7 @@ function collapseSingleBlankLines(lines) {
 
 /** options: { labLang, repeat (tự lặp đoạn ghi lại tên) } — hợp âm bỏ bằng nút "Xoá hợp âm" (stripChordsFromText). */
 function parseLyrics(text, options) {
-    let lines = text.normalize('NFC').replace(/\r/g, '').split('\n');
+    let lines = cleanControlChars(text.normalize('NFC').replace(/\r/g, '')).split('\n');
     if (looksDoubleSpaced(lines)) lines = collapseSingleBlankLines(lines);
 
     const sections = [];

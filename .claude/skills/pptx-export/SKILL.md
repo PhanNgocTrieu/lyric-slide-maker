@@ -17,6 +17,7 @@ description: Kiến thức và cách kiểm tra phần xuất PowerPoint (.pptx)
 4. `presentation.write({ outputType: 'arraybuffer' })` → `finalizePptx()` sửa zip bằng JSZip:
    - `dedupeMedia()`: PptxGenJS lưu ảnh nền / GIF riêng cho TỪNG slide → gộp file trùng trong `ppt/media`, sửa `.rels`
      trỏ về file giữ lại; ảnh lưu STORE (không nén lại). 26 slide nền GIF: 21MB → 1MB.
+   - `removeMissingOverrides()`: bỏ `<Override>` trỏ tới phần không có (PptxGenJS khai báo slideMaster2…N).
    - `removeViewProps()`: xoá `ppt/viewProps.xml` + quan hệ + content type (PptxGenJS ghi zoom 136% và vị trí cuộn lệch).
    - Video (mỗi bài có thể có nền riêng): mỗi video khác nhau lưu **1 file** `ppt/media/bg-video-N.<ext>` (STORE, không nén)
      + `bg-video-N-poster.jpg`; `finalizePptx(data, [{ video, slides }])`. Mỗi slide có video thêm
@@ -25,6 +26,8 @@ description: Kiến thức và cách kiểm tra phần xuất PowerPoint (.pptx)
 5. `saveFile()`. Tải font **không** còn đi kèm .pptx: tách sang tab "Tải font" (`js/font-download.js`, tải nhiều font thành 1 .zip).
 
 ## Quy tắc
+- Chữ người dùng nhập đưa vào .pptx phải qua `cleanControlChars()` (`utils.js`): ký tự điều khiển (`\v`, `\u0008`…)
+  làm XML hỏng → PowerPoint báo "found a problem with content… Repair". `toUpper()` trong `addSlideText` đã làm việc này.
 - Muốn thứ PptxGenJS không hỗ trợ → sửa XML trong `finalizePptx`, không fork thư viện.
 - Mọi XML chèn vào phải hợp lệ và đúng thứ tự phần tử của OOXML (`p:sld`: cSld → clrMapOvr → transition → timing → extLst).
 - Thêm font mới vào app → thêm TTF tĩnh Regular + Bold có đủ dấu tiếng Việt + `OFL.txt` vào `assets/fonts/<Dir>/`

@@ -101,7 +101,7 @@ function readOptions() {
         title: cleanTitle(song.title),
         // 1 ngôn ngữ: bỏ qua tên / lời phía dưới (vẫn giữ trong bài, bật lại song ngữ là có)
         titleEn: song.bilingual ? cleanTitle(song.titleEn) : '',
-        artist: song.artist.trim(),
+        artist: cleanControlChars(song.artist).trim(),
         lyrics: song.lyrics,
         lyricsEn: song.bilingual ? song.lyricsEn : '',
         // Tắt "Dùng flow": bỏ qua flow (vẫn giữ chữ trong ô flow)

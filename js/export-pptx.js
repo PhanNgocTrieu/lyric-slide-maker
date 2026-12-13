@@ -162,7 +162,7 @@ const dataUriBody = (uri) => uri.replace(/^data:/, ''); // PptxGenJS nhận "ima
 function buildPresentation(slides, options, videos) {
     const presentation = new PptxGenJS();
     presentation.layout = 'LAYOUT_WIDE';
-    presentation.title = titleOneLine(options.title) || 'Lời bài hát';
+    presentation.title = cleanControlChars(titleOneLine(options.title)) || 'Lời bài hát';
 
     const videoSlides = new Map();
     const sectionFor = createSectionTracker(presentation, options.labLang);
@@ -260,7 +260,11 @@ function addSlideText(presentation, pptSlide, slide, options) {
     const shadow = options.shadow
         ? { type: 'outer', blur: 8, offset: 2, angle: 90, color: '000000', opacity: 0.6 }
         : null;
-    const toUpper = (text) => (options.upper ? text.toLocaleUpperCase('vi') : text);
+    // Mọi chữ đưa vào .pptx đi qua đây: bỏ ký tự điều khiển (lớp bảo vệ thứ 2, lời đã được làm sạch khi đọc)
+    const toUpper = (text) => {
+        const clean = cleanControlChars(text);
+        return options.upper ? clean.toLocaleUpperCase('vi') : clean;
+    };
 
     const baseStyle = {
         x: PPT_WIDTH * 0.07,
@@ -344,7 +348,7 @@ function titleBlocks(slide, fontPt, toUpper) {
     const lastBlock = slide.bilingual ? linesToParagraphs(info.titleEn) : viBlock;
 
     if (info.artist) {
-        lastBlock.push({ text: info.artist, options: { fontSize: Math.round(fontPt * 0.45), bold: false } });
+        lastBlock.push({ text: cleanControlChars(info.artist), options: { fontSize: Math.round(fontPt * 0.45), bold: false } });
     } else {
         lastBlock[lastBlock.length - 1].options.breakLine = false;
     }
@@ -436,6 +440,7 @@ async function finalizePptx(data, videos) {
 
     await removeViewProps(zip);
     await dedupeMedia(zip);
+    await removeMissingOverrides(zip);
 
     const used = videos.filter(({ slides }) => slides.length);
     if (used.length) {
@@ -495,6 +500,15 @@ async function removeViewProps(zip) {
     zip.file(relsPath, rels.replace(/<Relationship [^>]*Target="viewProps\.xml"\/>/, ''));
     const types = await zip.file('[Content_Types].xml').async('string');
     zip.file('[Content_Types].xml', types.replace(/<Override [^>]*PartName="\/ppt\/viewProps\.xml"[^>]*\/>/, ''));
+}
+
+/** Bỏ khai báo content type của phần không có trong file: PptxGenJS 3.12 khai báo slideMaster2…N (mỗi slide
+        một master) nhưng chỉ tạo slideMaster1 — PowerPoint (nhất là trên Mac) có thể coi là file lỗi. */
+async function removeMissingOverrides(zip) {
+    const types = await zip.file('[Content_Types].xml').async('string');
+    const cleaned = types.replace(/<Override [^>]*PartName="\/([^"]+)"[^>]*\/>/g,
+        (tag, partName) => (zip.file(partName) ? tag : ''));
+    zip.file('[Content_Types].xml', cleaned);
 }
 
 /** Hai mảng byte giống hệt nhau. */

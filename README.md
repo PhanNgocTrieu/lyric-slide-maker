@@ -292,7 +292,8 @@ The presenter and the PowerPoint export reuse the computed `state.slides`, so al
 
 - **Layout** — `computeLayout()` returns the section label, text boxes and divider positions as percentages of the slide height.
 - **Font fitting** — *Auto fit*: `fitFontSize()` measures text on a hidden 1280×720 slide using binary search, both on one line and wrapped, and wraps a line when that keeps the text larger (or, with *Prefer one line*, only below 44 px). *Fixed (px)*: `sizeLyricSlideFixed()` keeps the chosen size and `measureFixed()` reports how full each text box is (warning at 90 %). Slides are displayed with `cqw` units, so thumbnails and the presenter scale exactly. PowerPoint sizes use `pt = px × 0.75`.
-- **PowerPoint post-processing** — `finalizePptx()` edits the PptxGenJS output with JSZip: removes `viewProps.xml`, and adds the shared background video with autoplay / loop timing.
+- **Text cleaning** — control characters that are invalid in XML (e.g. `\v` from Shift+Enter in Word / Pages) are removed from lyrics, titles and artist (`cleanControlChars()` in `utils.js`; odd line breaks become normal ones). They made PowerPoint ask to *Repair* the file.
+- **PowerPoint post-processing** — `finalizePptx()` edits the PptxGenJS output with JSZip: removes `viewProps.xml`, drops `[Content_Types].xml` overrides for parts that do not exist (PptxGenJS declares one slide master per slide), and adds the shared background video with autoplay / loop timing.
 - **Backgrounds** — each background becomes one CSS class in `<style id="bgRules">`, so the large data URI appears once no matter how many slides use it. GIFs are a separate CSS layer above the JPEG so they keep animating. Videos are drawn into the JPEG as their poster frame; the presenter adds a single `<video>` element under the slides, so the video keeps playing when the slide changes.
 
 ### Automated check
