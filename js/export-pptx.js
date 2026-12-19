@@ -257,9 +257,6 @@ function addSlideText(presentation, pptSlide, slide, options) {
     const { layout } = slide;
     const textColor = hexColor(options.textColor);
     const fontPt = Math.max(8, Math.round(slide.fontSize * 0.75)); // px → pt
-    const shadow = options.shadow
-        ? { type: 'outer', blur: 8, offset: 2, angle: 90, color: '000000', opacity: 0.6 }
-        : null;
     // Mọi chữ đưa vào .pptx đi qua đây: bỏ ký tự điều khiển (lớp bảo vệ thứ 2, lời đã được làm sạch khi đọc)
     const toUpper = (text) => {
         const clean = cleanControlChars(text);
@@ -278,7 +275,6 @@ function addSlideText(presentation, pptSlide, slide, options) {
         lineSpacingMultiple: 1.1,
         fit: 'shrink',
     };
-    if (shadow) baseStyle.shadow = shadow;
 
     // Mỗi ô chữ là danh sách "run"; breakLine = xuống dòng sau run đó
     const linesToRuns = (lines) => lines.map((line, i) => ({
@@ -319,7 +315,6 @@ function addSlideText(presentation, pptSlide, slide, options) {
             charSpacing: 4,
             color: slide.labelColor ? hexColor(slide.labelColor) : textColor,
             margin: 0,
-            ...(shadow ? { shadow } : {}),
         });
     }
 
@@ -440,6 +435,7 @@ async function finalizePptx(data, videos) {
 
     await removeViewProps(zip);
     await dedupeMedia(zip);
+    await fixImageTypes(zip);
     await removeMissingOverrides(zip);
 
     const used = videos.filter(({ slides }) => slides.length);
@@ -509,6 +505,48 @@ async function removeMissingOverrides(zip) {
     const cleaned = types.replace(/<Override [^>]*PartName="\/([^"]+)"[^>]*\/>/g,
         (tag, partName) => (zip.file(partName) ? tag : ''));
     zip.file('[Content_Types].xml', cleaned);
+}
+
+/** Đuôi file đúng theo nội dung (byte đầu file), '' nếu không nhận ra. */
+function sniffImageExt(bytes) {
+    if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'jpeg';
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'png';
+    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return 'gif';
+    return '';
+}
+
+/**
+ * Sửa hai chỗ sai chuẩn OOXML mà PowerPoint (nhất là bản Mac) có thể báo "Repair":
+ *   1. PptxGenJS đặt đuôi .png cho ảnh nền dù dữ liệu là JPEG → đổi tên file theo nội dung thật, sửa .rels.
+ *   2. Content type của .jpg là "image/jpg" (không có trong chuẩn) → "image/jpeg".
+ */
+async function fixImageTypes(zip) {
+    const renamed = new Map(); // tên cũ → tên mới (trong ppt/media)
+    const mediaPaths = Object.keys(zip.files).filter((name) => name.startsWith('ppt/media/') && !zip.files[name].dir);
+    for (const path of mediaPaths) {
+        const name = path.slice('ppt/media/'.length);
+        const ext = (name.split('.').pop() || '').toLowerCase();
+        if (!['png', 'jpg', 'jpeg', 'gif'].includes(ext)) continue;
+        const bytes = await zip.file(path).async('uint8array');
+        const real = sniffImageExt(bytes);
+        if (!real || real === ext || (real === 'jpeg' && ext === 'jpg')) continue;
+        const newName = name.replace(/\.[^.]+$/, '') + '.' + real;
+        zip.remove(path);
+        zip.file('ppt/media/' + newName, bytes, { compression: 'STORE' });
+        renamed.set(name, newName);
+    }
+    if (renamed.size) {
+        const relsFiles = Object.keys(zip.files).filter((name) => name.startsWith('ppt/') && name.endsWith('.rels') && !zip.files[name].dir);
+        for (const relsPath of relsFiles) {
+            const rels = await zip.file(relsPath).async('string');
+            const updated = rels.replace(/Target="([^"]*\/media\/)([^"]+)"/g, (match, folder, name) => (
+                renamed.has(name) ? `Target="${folder}${renamed.get(name)}"` : match
+            ));
+            if (updated !== rels) zip.file(relsPath, updated);
+        }
+    }
+    const types = await zip.file('[Content_Types].xml').async('string');
+    zip.file('[Content_Types].xml', types.replace('ContentType="image/jpg"', 'ContentType="image/jpeg"'));
 }
 
 /** Hai mảng byte giống hệt nhau. */

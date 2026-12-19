@@ -119,7 +119,6 @@ const I18N = {
         tipWrap: 'Câu dài không vừa 1 dòng ở cỡ chữ tối đa thì xuống dòng (chia đều 2 dòng), để mọi câu cùng cỡ chữ',
         chkBold: 'Chữ đậm',
         chkUpper: 'VIẾT HOA',
-        chkShadow: 'Đổ bóng chữ',
         chkSameSize: 'Cỡ chữ đồng đều',
         tipSameSize: 'Mọi slide lời dùng chung 1 cỡ chữ (theo slide nhiều dòng nhất)',
 
@@ -354,7 +353,6 @@ const I18N = {
         tipWrap: 'Lyrics too long for one line at the max size wrap onto two balanced lines, so every lyric keeps the same size',
         chkBold: 'Bold',
         chkUpper: 'UPPERCASE',
-        chkShadow: 'Text shadow',
         chkSameSize: 'Uniform font size',
         tipSameSize: 'All lyric slides share one font size (set by the slide with the most lines)',
 

@@ -3,7 +3,6 @@
     --font: 'Be Vietnam Pro';
     --weight: 700;
     --tt: none;
-    --shadow: none;
 }
 
 /* Giao diện tối (mặc định) */
@@ -672,7 +671,6 @@ input[type=color] {
     font-weight: 800;
     letter-spacing: .16em;
     text-transform: uppercase;
-    text-shadow: var(--shadow);
     white-space: nowrap
 }
 
@@ -683,8 +681,7 @@ input[type=color] {
     height: max(1px, .16cqw);
     background: var(--fg);
     opacity: .55;
-    transform: translateY(-50%);
-    box-shadow: var(--shadow)
+    transform: translateY(-50%)
 }
 
 .slide .t {
@@ -692,7 +689,6 @@ input[type=color] {
     text-align: center;
     line-height: 1.28;
     text-transform: var(--tt);
-    text-shadow: var(--shadow);
     overflow-wrap: normal;
     word-break: normal
 }

@@ -26,6 +26,9 @@ description: Kiến thức và cách kiểm tra phần xuất PowerPoint (.pptx)
 5. `saveFile()`. Tải font **không** còn đi kèm .pptx: tách sang tab "Tải font" (`js/font-download.js`, tải nhiều font thành 1 .zip).
 
 ## Quy tắc
+- PptxGenJS **sửa trực tiếp** object tuỳ chọn truyền vào (vd `shadow`: pt → EMU; app không còn đổ bóng chữ). Không dùng chung 1 object cho nhiều
+  `addText` / `addShape` — từ lần dùng thứ 2 giá trị bị nhân lên (alpha 6000000000…) → PowerPoint báo "Repair".
+  Mỗi lần gọi tạo object mới. Kiểm tra: không có `<a:alpha val>` > 100000, `blurRad` / `dist` / `dir` bất thường.
 - Chữ người dùng nhập đưa vào .pptx phải qua `cleanControlChars()` (`utils.js`): ký tự điều khiển (`\v`, `\u0008`…)
   làm XML hỏng → PowerPoint báo "found a problem with content… Repair". `toUpper()` trong `addSlideText` đã làm việc này.
 - Muốn thứ PptxGenJS không hỗ trợ → sửa XML trong `finalizePptx`, không fork thư viện.

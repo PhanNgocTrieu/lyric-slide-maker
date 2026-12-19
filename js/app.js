@@ -75,7 +75,6 @@ function songOptions(song) {
         wrap: value('wrap'),
         bold: checked('bold'),
         upper: checked('upper'),
-        shadow: checked('shadow'),
         sameSize: checked('sameSize'),
         textColor: value('fgc'),
         textColorEn: value('fgEn'),

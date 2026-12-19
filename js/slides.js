@@ -497,7 +497,6 @@ function applySlideVars(element, opts) {
     element.style.setProperty('--font', `'${opts.fontName}'`);
     element.style.setProperty('--weight', opts.bold ? 700 : 500);
     element.style.setProperty('--tt', opts.upper ? 'uppercase' : 'none');
-    element.style.setProperty('--shadow', opts.shadow ? '0 .25cqw 1.2cqw rgba(0,0,0,.65)' : 'none');
 }
 
 const verticalStyle = (area) => `top:${area.top}%;bottom:${100 - area.bottom}%`;
