@@ -16,6 +16,7 @@ Kiến trúc, cấu trúc thư mục: xem `README.md` (mục Development). Giao 
 
 ## Ghi nhớ nhanh
 - Không có `npm` trên máy: chạy `node tools/check.mjs`, `node tools/build-video-posters.mjs`, `python3 tools/build-backgrounds.py`.
+- Phiên bản app hiển thị ở đầu trang, khai báo trong `js/version.js` (`APP_VERSION`, `APP_BUILD_DATE`): tăng version + ngày mỗi lần commit thay đổi người dùng thấy được.
 - Không đọc / grep `js/preset-backgrounds.js` (file sinh tự động, rất lớn).
 - Giữ nguyên tính năng cũ khi thêm tính năng mới; thêm thành tùy chọn / tab riêng.
 - Lỗi .pptx: hỏi phần mềm mở file (PowerPoint / WPS / Keynote) trước khi sửa code.
