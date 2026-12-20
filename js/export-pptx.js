@@ -58,10 +58,10 @@ async function exportPptx() {
             }
         }
 
-        const { presentation, videoSlides } = buildPresentation(slides, options, videos);
+        const { presentation, videoSlides, animations } = buildPresentation(slides, options, videos);
         const data = await presentation.write({ outputType: 'arraybuffer' });
         const embedded = [...videos].map(([src, video]) => ({ video, slides: videoSlides.get(src) || [] }));
-        const blob = await finalizePptx(data, embedded);
+        const blob = await finalizePptx(data, embedded, animations);
         await saveFile(blob, pptxFileName());
         if (notes.size) toast([...notes].join(' · '));
     } catch (err) {
@@ -154,36 +154,62 @@ const dataUriBody = (uri) => uri.replace(/^data:/, ''); // PptxGenJS nhận "ima
 
 /**
  * Dựng bài trình chiếu bằng PptxGenJS.
- * embedVideo = true: slide có nền video được ghi vào videoSlides (số thứ tự, từ 1) để
- * finalizePptx chèn video thật vào (PptxGenJS không hỗ trợ video tự chạy + lặp + dùng chung 1 file).
- * Trả về { presentation, videoSlides }.
+ * videos: Map đường dẫn video → video đã đọc (nhúng được). Slide có nền video được ghi vào videoSlides
+ * (đường dẫn → [số thứ tự slide trong file, từ 1]) để finalizePptx chèn video thật vào
+ * (PptxGenJS không hỗ trợ video tự chạy + lặp + dùng chung 1 file).
+ *
+ * "Video chạy liền" (opts.pptContinuous): các slide liên tiếp dùng cùng 1 video được gộp thành 1 slide của file —
+ * PowerPoint chạy lại video từ đầu mỗi lần sang slide khác, còn trong 1 slide thì video chạy xuyên suốt. Lời của
+ * từng slide cũ là một nhóm hình; finalizePptx thêm hiệu ứng "mờ dần" để mỗi lần bấm Next: nhóm cũ ẩn, nhóm mới hiện.
+ * animations: Map số slide → { base: số hình có sẵn (lớp làm tối), counts: số hình của từng slide cũ trong nhóm }.
+ * Trả về { presentation, videoSlides, animations }.
  */
-/** videos: Map đường dẫn video → video đã đọc (nhúng được). Trả về videoSlides: Map đường dẫn → [số slide]. */
 function buildPresentation(slides, options, videos) {
     const presentation = new PptxGenJS();
     presentation.layout = 'LAYOUT_WIDE';
     presentation.title = cleanControlChars(titleOneLine(options.title)) || 'Lời bài hát';
 
     const videoSlides = new Map();
+    const animations = new Map();
     const sectionFor = createSectionTracker(presentation, options.labLang);
-    slides.forEach((slide, index) => {
+    const objectCount = (pptSlide) => pptSlide._slideObjects.length; // số hình đã thêm vào slide
+    let number = 0; // số thứ tự slide trong file
+    let open = null; // nhóm "video chạy liền" đang gộp: { pptSlide, src, number, base, counts }
+
+    for (const slide of slides) {
+        const opts = slide.opts || options; // thuộc tính của bài chứa slide
+        const src = slide.type === 'blank' ? '' : slide.background.video;
+        const withVideo = !!src && opts.pptVideo && videos.has(src);
+        const continuous = withVideo && opts.pptContinuous;
+
+        // Nối vào slide đang gộp: chỉ thêm lời, không tạo slide mới
+        if (continuous && open && open.src === src) {
+            const before = objectCount(open.pptSlide);
+            if (slide.type !== 'empty') addSlideText(presentation, open.pptSlide, slide, opts);
+            open.counts.push(objectCount(open.pptSlide) - before);
+            continue;
+        }
+        open = null;
+
+        number++;
         const pptSlide = presentation.addSlide({ sectionTitle: sectionFor(slide) });
         if (slide.type === 'blank') {
             pptSlide.background = { color: '000000' };
-            return;
+            continue;
         }
-        const opts = slide.opts || options; // thuộc tính của bài chứa slide
-        const src = slide.background.video;
-        const withVideo = !!src && opts.pptVideo && videos.has(src);
         if (withVideo) {
             if (!videoSlides.has(src)) videoSlides.set(src, []);
-            videoSlides.get(src).push(index + 1);
+            videoSlides.get(src).push(number);
         }
         addBackground(presentation, pptSlide, slide.background, withVideo);
-        if (slide.type === 'empty') return;
-        addSlideText(presentation, pptSlide, slide, opts);
-    });
-    return { presentation, videoSlides };
+        const base = objectCount(pptSlide);
+        if (slide.type !== 'empty') addSlideText(presentation, pptSlide, slide, opts);
+        if (continuous) {
+            open = { pptSlide, src, number, base, fadeMs: opts.pptFade, counts: [objectCount(pptSlide) - base] };
+            animations.set(number, open);
+        }
+    }
+    return { presentation, videoSlides, animations };
 }
 
 /**
@@ -430,7 +456,7 @@ function coverJpeg(image) {
  *   3. Video nền (nếu có): videos = [{ video, slides: [số slide] }] — mỗi video lưu 1 file trong ppt/media,
  *      các slide dùng video đó cùng trỏ tới; video nằm dưới cùng, tắt tiếng, tự chạy khi vào slide và lặp liên tục.
  */
-async function finalizePptx(data, videos) {
+async function finalizePptx(data, videos, animations = new Map()) {
     const zip = await JSZip.loadAsync(data);
 
     await removeViewProps(zip);
@@ -468,9 +494,11 @@ async function finalizePptx(data, videos) {
                 zip.file(relsPath, rels);
 
                 let xml = await zip.file(slidePath).async('string');
+                const animation = animations.get(number);
+                const steps = lyricSteps(xml, animation);
                 // Video là hình đầu tiên trong cây hình → nằm dưới lớp làm tối và chữ
                 xml = xml.replace(/(<p:grpSpPr\s*\/>|<\/p:grpSpPr>)/, `$1${videoPicXml(crop)}`);
-                const timing = videoTimingXml(video.durationMs);
+                const timing = videoTimingXml(video.durationMs, steps, animation && animation.fadeMs);
                 xml = xml.includes('</p:clrMapOvr>')
                     ? xml.replace('</p:clrMapOvr>', '</p:clrMapOvr>' + timing)
                     : xml.replace('</p:cSld>', '</p:cSld>' + timing);
@@ -618,9 +646,58 @@ function videoPicXml(crop) {
         + '</p:pic>';
 }
 
-/** Hiệu ứng "Phát tự động" + "Lặp lại cho đến khi dừng" + tắt tiếng (giống PowerPoint tự ghi). */
-function videoTimingXml(durationMs) {
+/**
+ * Chia các hình của slide "video chạy liền" theo từng slide cũ → danh sách bước (mỗi lần bấm Next):
+ * [{ exit: [id hình của nhóm cũ], enter: [id hình của nhóm mới] }]. Hình trong XML nằm đúng thứ tự PptxGenJS thêm vào.
+ * Chạy TRƯỚC khi chèn video (id 9000) vào XML. Số hình không khớp → báo lỗi (tốt hơn là file chồng chữ lên nhau).
+ */
+function lyricSteps(xml, animation) {
+    if (!animation || animation.counts.length < 2) return [];
+    const ids = [...xml.matchAll(/<p:cNvPr id="(\d+)"/g)].map((match) => +match[1]).slice(1); // bỏ nhóm gốc (id 1)
+    const total = animation.base + animation.counts.reduce((sum, count) => sum + count, 0);
+    if (ids.length !== total) throw new Error(`Video chạy liền: số hình không khớp (${ids.length}/${total})`);
+    const groups = [];
+    let position = animation.base;
+    for (const count of animation.counts) {
+        groups.push(ids.slice(position, position + count));
+        position += count;
+    }
+    const steps = [];
+    for (let i = 1; i < groups.length; i++) {
+        if (groups[i - 1].length || groups[i].length) steps.push({ exit: groups[i - 1], enter: groups[i] });
+    }
+    return steps;
+}
+
+/** Thời gian mờ dần mặc định (ms) khi đổi lời; chỉnh ở mục Animated slide (opts.pptFade). */
+const PPT_FADE_MS = 400;
+
+/** Hiệu ứng "Phát tự động" + "Lặp lại cho đến khi dừng" + tắt tiếng (giống PowerPoint tự ghi).
+ *  steps (video chạy liền): mỗi bước là 1 lần bấm — nhóm hình cũ mờ dần rồi ẩn, nhóm hình mới mờ dần hiện ra. */
+function videoTimingXml(durationMs, steps = [], fadeMs = PPT_FADE_MS) {
+    fadeMs = Math.min(5000, Math.max(100, Math.round(+fadeMs) || PPT_FADE_MS));
     const target = `<p:tgtEl><p:spTgt spid="${PPT_VIDEO_SHAPE_ID}"/></p:tgtEl>`;
+    let nextId = 8; // 1–7 dùng cho video (xem dưới)
+    const shapeTarget = (id) => `<p:tgtEl><p:spTgt spid="${id}"/></p:tgtEl>`;
+    const visibility = (id, value, delay) => `<p:set><p:cBhvr><p:cTn id="${nextId++}" dur="1" fill="hold"><p:stCondLst><p:cond delay="${delay}"/></p:stCondLst></p:cTn>`
+        + `${shapeTarget(id)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="${value}"/></p:to></p:set>`;
+    const fade = (id, transition) => `<p:animEffect transition="${transition}" filter="fade"><p:cBhvr><p:cTn id="${nextId++}" dur="${fadeMs}"/>${shapeTarget(id)}</p:cBhvr></p:animEffect>`;
+    const effect = (id, entrance, first) => {
+        const cTn = nextId++;
+        const inner = entrance ? visibility(id, 'visible', 0) + fade(id, 'in') : fade(id, 'out') + visibility(id, 'hidden', fadeMs - 1);
+        return `<p:par><p:cTn id="${cTn}" presetID="10" presetClass="${entrance ? 'entr' : 'exit'}" presetSubtype="0" fill="hold" nodeType="${first ? 'clickEffect' : 'withEffect'}">`
+            + `<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>${inner}</p:childTnLst></p:cTn></p:par>`;
+    };
+    const clicks = steps.map((step) => {
+        const outer = nextId++;
+        const middle = nextId++;
+        const effects = [...step.exit.map((id) => [id, false]), ...step.enter.map((id) => [id, true])]
+            .map(([id, entrance], i) => effect(id, entrance, i === 0)).join('');
+        return `<p:par><p:cTn id="${outer}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>`
+            + `<p:par><p:cTn id="${middle}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>${effects}</p:childTnLst></p:cTn></p:par>`
+            + '</p:childTnLst></p:cTn></p:par>';
+    }).join('');
+
     return '<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
         + '<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
         + '<p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst>'
@@ -628,6 +705,7 @@ function videoTimingXml(durationMs) {
         + '<p:par><p:cTn id="5" presetID="1" presetClass="mediacall" presetSubtype="0" fill="hold" nodeType="afterEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
         + `<p:cmd type="call" cmd="playFrom(0.0)"><p:cBhvr><p:cTn id="6" dur="${durationMs}" fill="hold"/>${target}</p:cBhvr></p:cmd>`
         + '</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>'
+        + clicks
         + '</p:childTnLst></p:cTn>'
         + '<p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>'
         + '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>'

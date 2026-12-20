@@ -248,6 +248,17 @@ document.documentElement.dataset.theme=v;})();</script>
                                 <p class="hint" data-i18n="hintPptVideo">Video tự chạy và lặp lại khi trình chiếu bằng Microsoft PowerPoint. WPS Office có thể không hiện chữ trên video — khi đó bỏ chọn để dùng ảnh tĩnh của video.</p>
                             </div>
                         </section>
+
+                        <!-- Animated slide: video nền chạy liền trong .pptx (mỗi bài 1 slide, đổi lời bằng hiệu ứng mờ dần) -->
+                        <section class="card sec sec-anim">
+                            <h2 data-i18n="secAnim">Animated slide</h2>
+                            <div class="checks"><label class="chk" data-i18n-title="tipPptContinuous" title="Mỗi bài chỉ 1 slide, video không bị chạy lại từ đầu khi chuyển lời"><input type="checkbox" id="pptContinuous"> <span data-i18n="chkPptContinuous">Video chạy liền (mỗi bài 1 slide)</span></label></div>
+                            <div id="animOpts" hidden>
+                                <label class="f" for="pptFade"><span data-i18n="lblPptFade">Thời gian chuyển lời</span> <span id="pptFadeVal" class="opt"></span></label>
+                                <input type="range" id="pptFade" min="100" max="2000" step="100" value="400">
+                            </div>
+                            <p class="hint" data-i18n="hintAnim">Chỉ dùng khi nền là video (tab Động) và bật "Nhúng video vào PowerPoint". PowerPoint chạy lại video từ đầu mỗi khi sang slide khác, nên chế độ này dồn cả bài vào 1 slide: video chạy liên tục, mỗi lần bấm Next lời cũ mờ đi và lời mới hiện ra. Đổi lại không còn từng slide lời riêng trong file .pptx.</p>
+                        </section>
                     </div>
                 </div>
             </section>

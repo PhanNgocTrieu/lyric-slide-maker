@@ -17,7 +17,7 @@ const PROP_FIELDS = [
     'colorLyrics', 'secColors', 'per', 'repeat', 'titleSlide', 'endBlank', 'showLabel', 'labLang',
     'titleSize', 'titleColorOn', 'titleColor', 'titleColorEn',
     'font', 'pos', 'sizeMode', 'fontPx', 'scale', 'wrap', 'bold', 'upper', 'sameSize',
-    'bgc', 'bg2', 'fgc', 'fgEn', 'grad', 'dim', 'pptVideo',
+    'bgc', 'bg2', 'fgc', 'fgEn', 'grad', 'dim', 'pptVideo', 'pptContinuous', 'pptFade',
 ];
 /** Giữ chuột bao lâu (ms) thì bắt đầu kéo tab. */
 const SONG_DRAG_DELAY = 180;

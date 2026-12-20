@@ -88,6 +88,8 @@ function songOptions(song) {
         gradient: checked('grad'),
         dim: +value('dim'),
         pptVideo: checked('pptVideo'),
+        pptContinuous: checked('pptContinuous'),
+        pptFade: +value('pptFade'),
         imageId: image.byMode[image.mode] || '',
     };
 }
@@ -124,6 +126,8 @@ function applyCssVariables(options) {
     $('fontPxVal').textContent = t('fontPxVal', { px: options.fontPx, pt: Math.max(8, Math.round(options.fontPx * 0.75)) });
     $('dimVal').textContent = options.dim + '%';
     $('titleSizeVal').textContent = t('titleSizeVal', { px: options.titleSize, pt: Math.round(options.titleSize * 0.75) });
+    $('pptFadeVal').textContent = t('secondsVal', { s: (options.pptFade / 1000).toLocaleString(currentLang === 'en' ? 'en' : 'vi') });
+    $('animOpts').hidden = !options.pptContinuous;
     $('titleColors').hidden = !$('titleColorOn').checked;
 }
 

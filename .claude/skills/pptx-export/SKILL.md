@@ -23,6 +23,10 @@ description: Kiến thức và cách kiểm tra phần xuất PowerPoint (.pptx)
      + `bg-video-N-poster.jpg`; `finalizePptx(data, [{ video, slides }])`. Mỗi slide có video thêm
      3 quan hệ (`rIdBgVideo`, `rIdBgMedia`, `rIdBgPoster`), `<p:pic>` (id 9000) là hình **đầu tiên** trong `spTree`
      (nằm dưới lớp làm tối và chữ), và `<p:timing>` "phát tự động + lặp đến khi dừng + tắt tiếng" (`videoTimingXml`).
+   - **Video chạy liền** (`opts.pptContinuous`): `buildPresentation` gộp các slide liên tiếp cùng video thành 1 slide file
+     (đếm hình bằng `pptSlide._slideObjects.length` → `animations`); `lyricSteps()` chia id hình theo từng slide cũ,
+     `videoTimingXml(durationMs, steps)` thêm mỗi lần bấm Next: nhóm cũ `exit/fade`, nhóm mới `entr/fade` (cùng `<p:mainSeq>`
+     với phần tự phát video). Số hình không khớp → báo lỗi. PowerPoint không có cách nào khác để video chạy xuyên nhiều slide.
 5. `saveFile()`. Tải font **không** còn đi kèm .pptx: tách sang tab "Tải font" (`js/font-download.js`, tải nhiều font thành 1 .zip).
 
 ## Quy tắc

@@ -1859,8 +1859,9 @@ input[type=color] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
         "split bg"
-        "text bg";
-    grid-template-rows: auto 1fr
+        "text bg"
+        "anim anim";
+    grid-template-rows: auto 1fr auto
 }
 
 #songProps .sec-split {
@@ -1869,6 +1870,10 @@ input[type=color] {
 
 #songProps .sec-text {
     grid-area: text
+}
+
+#songProps .sec-anim {
+    grid-area: anim
 }
 
 #songProps .sec-bg {
@@ -1882,7 +1887,8 @@ input[type=color] {
         grid-template-areas:
             "split"
             "text"
-            "bg";
+            "bg"
+            "anim";
         grid-template-rows: none
     }
 }
